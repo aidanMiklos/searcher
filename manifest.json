@@ -1,0 +1,93 @@
+{
+  "manifest_version": 3,
+  "name": "Searcher",
+  "version": "1.0.0",
+  "description": "A keyboard launcher for tabs, bookmarks and history that learns what you type, plus Vim-style page keys.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "searcher@local",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": { "required": ["none"] }
+    }
+  },
+  "icons": { "48": "icons/icon.svg", "96": "icons/icon.svg" },
+  "background": { "scripts": ["background_scripts/main.js"], "type": "module" },
+  "options_ui": { "page": "pages/options.html", "browser_style": false, "open_in_tab": true },
+  "action": {
+    "default_title": "Searcher",
+    "default_icon": "icons/icon.svg",
+    "default_area": "navbar"
+  },
+  "commands": {
+    "open-searcher": {
+      "suggested_key": { "default": "Ctrl+Space" },
+      "description": "Open the searcher"
+    },
+    "open-tabs": { "description": "Search open tabs" }
+  },
+  "host_permissions": ["<all_urls>"],
+  "permissions": [
+    "tabs",
+    "bookmarks",
+    "history",
+    "storage",
+    "sessions",
+    "scripting",
+    "webNavigation",
+    "search",
+    "clipboardRead",
+    "clipboardWrite"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": [
+        "lib/types.js",
+        "lib/utils.js",
+        "lib/keyboard_utils.js",
+        "lib/dom_utils.js",
+        "lib/rect.js",
+        "lib/handler_stack.js",
+        "lib/settings.js",
+        "lib/find_mode_history.js",
+        "content_scripts/mode.js",
+        "content_scripts/ui_component.js",
+        "content_scripts/link_hints.js",
+        "content_scripts/searcher.js",
+        "content_scripts/scroller.js",
+        "content_scripts/marks.js",
+        "content_scripts/mode_insert.js",
+        "content_scripts/mode_find.js",
+        "content_scripts/mode_key_handler.js",
+        "content_scripts/mode_visual.js",
+        "content_scripts/hud.js",
+        "content_scripts/mode_normal.js",
+        "content_scripts/vimium_frontend.js"
+      ],
+      "css": ["content_scripts/vimium.css"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    },
+    {
+      "matches": ["file:///", "file:///*/"],
+      "css": ["content_scripts/file_urls.css"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "pages/searcher.html",
+        "content_scripts/vimium.css",
+        "pages/hud_page.html",
+        "pages/help_dialog_page.html",
+        "pages/doc_search_completion.html",
+        "pages/command_listing.html",
+        "resources/tlds.txt"
+      ],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

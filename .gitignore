@@ -1,0 +1,3 @@
+local/
+*.xpi
+node_modules/

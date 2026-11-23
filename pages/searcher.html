@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Searcher</title>
+    <meta name="color-scheme" content="light dark">
+    <meta charset="UTF-8">
+    <script type="module" src="searcher.js"></script>
+    <link rel="stylesheet" type="text/css" href="searcher.css" />
+  </head>
+  <body>
+    <div id="searcher">
+      <div id="search-area">
+        <svg id="glass" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5 14 14" />
+        </svg>
+        <span id="scope" hidden></span>
+        <input
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          role="combobox"
+          aria-label="Search"
+          aria-controls="results"
+          aria-expanded="true"
+        >
+      </div>
+      <ul id="results" role="listbox"></ul>
+    </div>
+  </body>
+</html>
