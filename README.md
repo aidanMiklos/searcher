@@ -1,0 +1,223 @@
+# Searcher
+
+A Firefox extension in two parts:
+
+- **A launcher.** Press <kbd>Ctrl</kbd>+<kbd>Space</kbd> anywhere and type. It searches open tabs, bookmarks and history, and learns which page you mean by what you type.
+- **Vim-style keys** for pages and tabs. These are [Vimium](https://github.com/philc/vimium)'s, whose page engine is included here under its MIT licence.
+
+It's made for Arch Linux's Firefox, where it installs permanently without being signed.
+
+- [Install](#install)
+- [The launcher](#the-launcher)
+- [How it learns](#how-it-learns)
+- [Keys](#keys)
+- [Options](#options)
+- [Changing the code](#changing-the-code)
+- [Coming from Vimium](#coming-from-vimium)
+- [Privacy](#privacy)
+- [Limits](#limits)
+- [Credits](#credits)
+
+## Install
+
+```bash
+git clone https://github.com/aidanMiklos/searcher ~/Projects/searcher
+cd ~/Projects/searcher
+./install.sh                  # or: ./install.sh --remove-vimium
+```
+
+1. The script asks for your password, to make one link in `/usr/lib/firefox/browser/extensions`.
+2. **Restart Firefox twice.** It finds the extension on the first start and runs it from the second.
+3. A setup page opens. Click **Allow on all sites**, confirm, and reload pages that are already open.
+
+If Firefox shows it as disabled, turn it on in `about:addons`.
+
+`./install.sh --uninstall` removes the link. Don't move the folder without running `install.sh` again.
+
+### Why this needs no signature
+
+Mozilla's own Firefox runs only extensions signed by Mozilla, so every change needs a new signature. Arch builds Firefox with `--allow-addon-sideload` and `--with-unsigned-addon-scopes=app,system`. That lifts the requirement for extensions in Firefox's own folder and in the system one, though not for those in a profile. The link in the former survives Firefox updates, because it doesn't belong to the package.
+
+Anyone who can write to this folder can change code that can read your history, so keep it writable only by you.
+
+### Starting with what Firefox already knows
+
+Firefox's address bar keeps a small table of what you typed to reach each page. Extensions can't read it, but a script can copy it:
+
+```bash
+tools/import-firefox.py ~/.config/mozilla/firefox/<profile>
+```
+
+It writes `extension/local/learned.json`. On its first run the extension reads that file, and `extension/local/settings.json` if there is one (the same format as a backup from the options page). After the first run, import the file in the options instead. `extension/local/` is not in git.
+
+## The launcher
+
+| Opens with | |
+|---|---|
+| <kbd>Ctrl</kbd>+<kbd>Space</kbd> | Anywhere, also while typing in a page and on sites where the other keys are off. Press it again to close. |
+| The toolbar button | The same |
+| `o` / `O` | The same, from the page keys; `O` opens the result in a new tab |
+| `b` / `B` | Bookmarks only |
+| `T` | Open tabs only, most recent first |
+| `:` | Commands: everything the keys can do, by name |
+| `ge` / `gE` | Edit the current address |
+
+To change the shortcut: `about:addons` → gear → *Manage Extension Shortcuts*. A shortcut for tabs only can be set there too.
+
+Firefox doesn't allow extensions in some pages (`about:`, addons.mozilla.org, and so on). There the launcher opens as a popup under the toolbar button, or as a small window.
+
+### What you can type
+
+| Type | To get |
+|---|---|
+| `arch kde` | Tabs, bookmarks and history where every word matches, in the title or address |
+| `* recipes` | Bookmarks only |
+| `% mail` | Open tabs only |
+| `^ news` | History only |
+| `> pin` | Commands only |
+| `example.org` | That address |
+| `w alan turing` | A search engine with the keyword `w` (set them in the options) |
+| Anything else | A web search, with your default engine |
+
+Nothing typed shows your most used pages.
+
+The first row is what <kbd>Enter</kbd> opens. If no result is a likely guess, that row is the web search.
+
+### Keys in the launcher
+
+| Key | |
+|---|---|
+| <kbd>↓</kbd> <kbd>↑</kbd>, <kbd>Tab</kbd> <kbd>Shift</kbd>+<kbd>Tab</kbd>, <kbd>Ctrl</kbd>+<kbd>j</kbd>/<kbd>k</kbd> or <kbd>n</kbd>/<kbd>p</kbd> | Move |
+| <kbd>Page Up</kbd> <kbd>Page Down</kbd> | First, last |
+| <kbd>Enter</kbd> | Open; for an open tab, switch to it |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd>, <kbd>Alt</kbd>+<kbd>Enter</kbd>, middle click | Open in a new tab |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Put the address in the input, to edit it |
+| <kbd>Shift</kbd>+<kbd>Delete</kbd> | Forget: what was learned about this page and, for a *History* row, **its browser history too** |
+| <kbd>Backspace</kbd> at the start | Leave a search engine |
+| <kbd>Esc</kbd>, <kbd>Ctrl</kbd>+<kbd>[</kbd> | Close |
+
+## How it learns
+
+Choosing a result records the text you had typed and the page you chose.
+
+- Type `gi`, choose GitHub, and GitHub rises for `g`, `gi` and `git`. The closer the text, the stronger the effect.
+- It also works for text the page doesn't contain. Choose your inbox after typing `mail` and `ma` finds it.
+- Every pick counts for one, and counts halve every 30 days. New habits overtake old ones.
+- The 2,000 strongest pairs of text and page are kept.
+
+A result's score adds up:
+
+| Part | Up to |
+|---|---|
+| Learned picks | 3 |
+| How well the text matches (start of a site's name or title, then start of a word, then inside one) | 1 |
+| How often and how recently the page is visited | 0.6 |
+| Being a bookmark | 0.25 |
+| Being an open tab | 0.15 |
+
+One page found in several places is one row. The numbers are at the top of [`learning.js`](extension/background_scripts/searcher/learning.js) and in [`rank.js`](extension/background_scripts/searcher/rank.js).
+
+## Keys
+
+`?` shows these in the browser, with your own mappings. Most take a count: `5j`, `3x`.
+
+**Moving**
+
+| Key | |
+|---|---|
+| `j` `k` `h` `l` | Scroll down, up, left, right (also `Ctrl+e`, `Ctrl+y`) |
+| `d` `u` | Half a page down, up |
+| `gg` `G` | Top, bottom |
+| `zH` `zL` | All the way left, right |
+| `[[` `]]` | Follow the "previous" or "next" link |
+| `gu` `gU` | Up one level in the address, to its root |
+| `gf` `gF` | Next frame, main frame |
+| `` m `` then a letter, `` ` `` then a letter | Set a mark, go to it (capital letters work across tabs) |
+
+**Links and text**
+
+| Key | |
+|---|---|
+| `f` `F` | Label the links; type a label to open it here, in a new tab |
+| `Alt+f` | Open several links in new tabs |
+| `yf` `yy` | Copy a link's address, this page's address |
+| `p` `P` | Open the copied address here, in a new tab |
+| `/` `n` `N` | Find, next, previous |
+| `*` `#` | Find the selected text forwards, backwards |
+| `v` `V` | Visual mode, by line: select with Vim motions, `y` copies |
+| `gi` | Focus the first text field |
+| `i` | Insert mode: all keys go to the page until `Esc` |
+
+**Tabs and history**
+
+| Key | |
+|---|---|
+| `t` `x` `X` `yt` | New, close, reopen, duplicate |
+| `J` `K`, `gT` `gt` | Previous, next |
+| `g0` `g$` `^` | First, last, last visited |
+| `<<` `>>` `W` | Move left, right, to a new window |
+| `Alt+p` `Alt+m` | Pin, mute |
+| `H` `L` | Back, forward |
+| `r` `R` | Reload, without the cache |
+| `zi` `zo` `z0` | Zoom in, out, reset |
+| `gs` | View source |
+
+## Options
+
+`about:addons` → Searcher → Options, or the link in the `?` dialog.
+
+- **Excluded URLs and keys** turn the page keys off on a site, wholly or for some keys. The launcher still works there. Gmail is excluded by default. The toolbar icon is grey on excluded sites.
+- **Custom key mappings**: `map J nextTab`, `unmap x`, `unmapAll`. The page links to a list of all commands.
+- **Custom search engines** for keywords.
+- **What it has learned**: export, import, or forget everything.
+- **Advanced**: scrolling, link hint characters and style, find mode, and more.
+- **Backup and restore**, which also reads Vimium's backups.
+
+## Changing the code
+
+There is no build step. Edit the files in `extension/` and restart Firefox.
+
+After changing `manifest.json`, or adding or removing files directly beside it, also run `./install.sh --match-times`. Firefox compares that file's modified time with the folder's, and reloads the extension at every start if they differ. Nothing breaks, but it is wasteful.
+
+| Folder | |
+|---|---|
+| `extension/background_scripts/searcher/` | The launcher's search: `learning.js`, `rank.js`, `sources.js`, `searcher.js` |
+| `extension/pages/searcher.*` | Its window |
+| `extension/content_scripts/searcher.js` | Puts the window in a page, and keeps what is typed while it loads |
+| `extension/pages/setup.*`, `learned_section.js` | The setup page; the learned section of the options |
+| Everything else in `extension/` | Vimium's page engine, with small changes |
+| `tests/`, `tools/`, `install.sh` | |
+
+```bash
+npm test               # ranking and learning, in Node
+python3 tests/e2e.py   # the whole extension, in a real Firefox with a throwaway profile
+```
+
+Both use only what Node, Python and Firefox come with. Neither touches your own profile.
+
+## Coming from Vimium
+
+The base is Vimium 2.4.2 (commit `4046615`). Remove Vimium first, or both will act on every key. `./install.sh --remove-vimium` moves it out of your profiles into `~/.local/share/searcher/removed`.
+
+- The Vomnibar is replaced by the launcher. Mappings such as `map z Vomnibar.activate` still work.
+- The first result is selected as you type.
+- Left out: Vimium's new tab page, its update notices, its toolbar popup (use the options for excluded sites), and Chrome support.
+- Fixed for Firefox: bookmarklets opened from the launcher. The check that allows them recognised only Chrome's extension pages.
+
+## Privacy
+
+- What it learns stays in Firefox's storage for this extension, on this computer. Settings are in Firefox's synced storage, as Vimium's were.
+- It makes no network requests of its own, with one exception kept from Vimium: after a search engine's keyword, it asks some engines (Wikipedia, Google and others) for suggestions.
+- Nothing is learned in private windows.
+- Web pages can't read the launcher: its requests are accepted only from its own page, and embedding that page shows nothing.
+
+## Limits
+
+- The page keys don't work where Firefox forbids extensions, such as `about:` pages and the PDF viewer.
+- Site icons appear for sites seen while the extension runs. Extensions can't ask Firefox for others.
+- Mozilla's Firefox on other systems needs a signed copy, or Developer Edition with `xpinstall.signatures.required` set to `false`.
+- If Arch ever drops its build flags, Firefox will disable the extension. `about:buildconfig` should list `--with-unsigned-addon-scopes=app,system`.
+
+## Credits
+
+Vimium is by Phil Crosby, Ilya Sukhar and [many others](CREDITS-VIMIUM), under the [MIT licence](LICENSE-VIMIUM.txt).

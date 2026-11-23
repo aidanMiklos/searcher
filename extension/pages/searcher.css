@@ -40,7 +40,7 @@ body {
   border-top: none;
   border-radius: 0 0 8px 8px;
   background: var(--bg);
-  box-shadow: 0 6px 24px rgb(0 0 0 / 35%);
+  box-shadow: 0 3px 14px rgb(0 0 0 / 35%);
 }
 
 /* In the toolbar popup, the browser draws the frame. */
@@ -153,6 +153,7 @@ li.selected {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1.45;
 }
 
 .detail {
@@ -175,4 +176,8 @@ mark {
 li.selected .kind,
 li.selected .detail {
   color: var(--text);
+}
+
+body.window {
+  width: auto;
 }

@@ -244,31 +244,68 @@ export async function seedOnFirstRun() {
 
 // --- Opening the searcher ------------------------------------------------------------------------
 
-async function openIn(tab, options) {
-  warm().catch(() => {});
-  try {
-    await chrome.tabs.sendMessage(tab.id, { handler: "openSearcher", options }, { frameId: 0 });
-  } catch {
-    // Extensions can't run in this page (about:, addons.mozilla.org, ...). Use a popup instead.
-    await openPopup(tab);
-  }
+// Sites where Firefox never runs extensions (extensions.webextensions.restrictedDomains).
+const RESTRICTED = /^(addons|accounts|addons\.cdn|content\.cdn|discovery\.addons|support|sync\.services)\.(mozilla\.(org|net)|firefox\.com)$/;
+
+function isRestricted(url) {
+  return !/^(https?|file|ftp):/.test(url ?? "") || RESTRICTED.test(hostOf(url));
 }
 
-async function openPopup(tab) {
-  await chrome.action.setPopup({ popup: "pages/searcher.html?popup" });
-  try {
-    await chrome.action.openPopup({ windowId: tab.windowId });
-  } finally {
-    // Without this, the next click on the button would open the popup instead of the overlay.
-    await chrome.action.setPopup({ popup: "" });
+// Not async: Firefox only focuses the popup if it's opened directly by the key press or click.
+function openIn(tab, options) {
+  if (isRestricted(tab.url)) {
+    openPopup(tab);
+  } else {
+    chrome.tabs.sendMessage(tab.id, { handler: "openSearcher", options }, { frameId: 0 })
+      // Some pages can't be told apart beforehand, e.g. the PDF viewer.
+      .catch(() => openWindow(tab));
   }
+  warm().catch(() => {});
+}
+
+function openPopup(tab) {
+  chrome.action.setPopup({ popup: "pages/searcher.html?popup" });
+  chrome.action.openPopup({ windowId: tab.windowId })
+    .catch(() => openWindow(tab))
+    // Otherwise the next click on the button would open the popup instead of the overlay.
+    .finally(() => chrome.action.setPopup({ popup: "" }));
+}
+
+function openWindow(tab) {
+  return chrome.windows.create({
+    type: "popup",
+    url: `pages/searcher.html?window=${tab.id}`,
+    incognito: tab.incognito,
+    width: 640,
+    height: 600,
+  });
+}
+
+// The tab which a searcher in a popup or a window of its own acts on.
+export async function targetTab(sender) {
+  const id = new URL(sender.url).searchParams.get("window");
+  if (id !== null && sender.frameId === 0) {
+    return await chrome.tabs.get(Number(id)).catch(() => null);
+  }
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tab;
+}
+
+// Firefox doesn't grant site access to an extension which was installed as a folder.
+async function askForSiteAccess() {
+  if (await chrome.permissions.contains({ origins: ["<all_urls>"] })) return;
+  const { askedForSiteAccess } = await chrome.storage.session.get("askedForSiteAccess");
+  if (askedForSiteAccess) return;
+  await chrome.storage.session.set({ askedForSiteAccess: true });
+  await chrome.tabs.create({ url: chrome.runtime.getURL("pages/setup.html") });
 }
 
 export function init() {
   sources.init();
+  askForSiteAccess();
   chrome.action.onClicked.addListener((tab) => openIn(tab, { completer: "omni" }));
-  chrome.commands.onCommand.addListener(async (name, tab) => {
-    if (!tab) [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  chrome.commands.onCommand.addListener((name, tab) => {
+    if (!tab) return;
     if (name === "open-searcher") openIn(tab, { completer: "omni" });
     else if (name === "open-tabs") openIn(tab, { completer: "tabs", selectFirst: true });
   });

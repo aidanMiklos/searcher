@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes local/learned.json from the typed-text history Firefox keeps for its address bar.
+"""Writes extension/local/learned.json from the typed-text history Firefox keeps for its address bar.
 
 Extensions can't read that table, so this reads a copy of the profile's places.sqlite. Firefox can
 stay open. The result is picked up on the extension's first run, or can be imported in its options.
@@ -17,7 +17,7 @@ import time
 if len(sys.argv) != 2:
     sys.exit(__doc__)
 profile = pathlib.Path(sys.argv[1]).expanduser()
-out = pathlib.Path(__file__).resolve().parent.parent / "local" / "learned.json"
+out = pathlib.Path(__file__).resolve().parent.parent / "extension" / "local" / "learned.json"
 
 with tempfile.TemporaryDirectory() as tmp:
     for name in ("places.sqlite", "places.sqlite-wal"):

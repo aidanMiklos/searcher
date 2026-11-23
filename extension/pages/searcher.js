@@ -10,7 +10,7 @@ import * as UIComponentMessenger from "./ui_component_messenger.js";
 import * as userSearchEngines from "../background_scripts/user_search_engines.js";
 
 // A page can embed this one, so only believe "?popup" when not embedded.
-const isPopup = location.search === "?popup" && globalThis.top === globalThis;
+const isPopup = /^\?(popup$|window=)/.test(location.search) && globalThis.top === globalThis;
 
 const PLACEHOLDERS = {
   omni: "Search tabs, bookmarks and history",
@@ -305,6 +305,10 @@ document.addEventListener("click", (event) => {
 
 if (isPopup) {
   document.body.classList.add("popup");
+  if (location.search !== "?popup") {
+    document.body.classList.add("window");
+    globalThis.addEventListener("blur", () => globalThis.close());
+  }
   activate({});
 } else {
   UIComponentMessenger.init();

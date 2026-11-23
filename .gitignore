@@ -1,3 +1,4 @@
-local/
+extension/local/
 *.xpi
 node_modules/
+__pycache__/

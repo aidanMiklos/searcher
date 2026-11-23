@@ -721,15 +721,17 @@ Utils.addChromeRuntimeOnMessageListener(
     // this corresponds to. Since we expect a valid sender.tab, ignore those messages.
     // The exception is the Searcher in its toolbar popup, which acts on the active tab.
     let tab = sender.tab;
-    if (tab == null) {
-      if (!sender.url?.startsWith(chrome.runtime.getURL("pages/searcher.html"))) {
+    const searcherUrl = chrome.runtime.getURL("pages/searcher.html");
+    if (sender.url === searcherUrl + "?popup" || sender.url?.startsWith(searcherUrl + "?window=")) {
+      // An embedded copy of the page has a tab too; only a searcher of its own gets to choose one.
+      if (sender.frameId !== 0 && tab != null) {
         return;
       }
-      [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (tab == null) {
-        return;
-      }
+      tab = await searcher.targetTab({ url: sender.url, frameId: 0 });
       sender = { url: sender.url, frameId: 0, tab };
+    }
+    if (tab == null) {
+      return;
     }
     await Settings.onLoaded();
     request = Object.assign({ count: 1 }, request, { tab, tabId: tab.id });

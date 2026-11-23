@@ -1,0 +1,11 @@
+body {
+  max-width: 32em;
+  margin: 15vh auto;
+  padding: 0 20px;
+  font: 16px/1.5 "Noto Sans", system-ui, sans-serif;
+}
+
+button {
+  padding: 8px 16px;
+  font: inherit;
+}

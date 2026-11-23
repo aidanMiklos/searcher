@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Learning } from "../background_scripts/searcher/learning.js";
-import * as rank from "../background_scripts/searcher/rank.js";
+import { Learning } from "../extension/background_scripts/searcher/learning.js";
+import * as rank from "../extension/background_scripts/searcher/rank.js";
 
 const DAY = 86400000;
 const NOW = 2000 * DAY;
