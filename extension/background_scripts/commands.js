@@ -444,6 +444,7 @@ const defaultKeyMappings = {
   "i": "enterInsertMode",
   "v": "enterVisualMode",
   "V": "enterVisualLineMode",
+  "zf": "toggleFocusMode",
 
   // Link hints
   "f": "LinkHints.activateMode",

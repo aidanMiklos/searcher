@@ -1,9 +1,10 @@
 # Searcher
 
-A Firefox extension in two parts:
+A Firefox extension in three parts:
 
 - **A launcher.** Press <kbd>Ctrl</kbd>+<kbd>Space</kbd> anywhere and type. It searches open tabs, bookmarks and history, and learns which page you mean by what you type.
 - **Vim-style keys** for pages and tabs. These are [Vimium](https://github.com/philc/vimium)'s, whose page engine is included here under its MIT licence.
+- **Focus mode.** Press `zf` or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> for just the text of a page, full screen.
 
 It's made for Arch Linux's Firefox, where it installs permanently without being signed.
 
@@ -11,6 +12,7 @@ It's made for Arch Linux's Firefox, where it installs permanently without being 
 - [The launcher](#the-launcher)
 - [How it learns](#how-it-learns)
 - [Keys](#keys)
+- [Focus mode](#focus-mode)
 - [Options](#options)
 - [Changing the code](#changing-the-code)
 - [Coming from Vimium](#coming-from-vimium)
@@ -147,6 +149,7 @@ One page found in several places is one row. The numbers are at the top of [`lea
 | `v` `V` | Visual mode, by line: select with Vim motions, `y` copies |
 | `gi` | Focus the first text field |
 | `i` | Insert mode: all keys go to the page until `Esc` |
+| `zf` | [Focus mode](#focus-mode) |
 
 **Tabs and history**
 
@@ -161,6 +164,29 @@ One page found in several places is one row. The numbers are at the top of [`lea
 | `r` `R` | Reload, without the cache |
 | `zi` `zo` `z0` | Zoom in, out, reset |
 | `gs` | View source |
+
+## Focus mode
+
+| Key | |
+|---|---|
+| `zf` | Open or close |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> | The same, also while typing and on sites where the other keys are off |
+| <kbd>Esc</kbd> `q` | Close |
+| `+` `-` | Text size |
+| `w` | Width: 45, 65, 85 or 110 characters |
+| `c` | Colours: as the system, light, sepia, dark |
+| `I` | Images, which are off at first |
+
+All the other keys work in the text too: scrolling, `/` to find, `v` to select, `f` for links, `m` for marks, and the launcher. Size, width, colours and images are remembered.
+
+- **What it shows:** the selected text, if there is a selection. Otherwise the article, found by [Readability](https://github.com/mozilla/readability), the code behind Firefox's own Reader View. On pages which aren't articles, it's the main part without menus, buttons and forms. If a frame in the page has more text than the page, as on many course sites, it's that frame's.
+- **Kept:** headings, lists, tables, code, quotes, links and formulas (MathML, KaTeX, Wikipedia's, and images marked as formulas).
+- **It starts where you were**, and closing it scrolls the page to where you got to.
+- **The window** becomes full screen, and returns to its previous size when you close it, follow a link or close the tab. While you look at another tab, it isn't full screen. <kbd>F11</kbd> leaves full screen but keeps the text.
+
+It doesn't work where extensions can't run (`about:` pages, the PDF viewer), or where text is drawn as a picture (Google Docs). The toolbar button then shows a ✕.
+
+Pages are untrusted, and this one has the extension's privileges. So the text arrives as plain data, and is rebuilt from a fixed list of elements and attributes; no HTML from the page is ever parsed.
 
 ## Options
 
@@ -184,6 +210,8 @@ After changing `manifest.json`, or adding or removing files directly beside it, 
 | `extension/background_scripts/searcher/` | The launcher's search: `learning.js`, `rank.js`, `sources.js`, `searcher.js` |
 | `extension/pages/searcher.*` | Its window |
 | `extension/content_scripts/searcher.js` | Puts the window in a page, and keeps what is typed while it loads |
+| `extension/background_scripts/focus/`, `extension/content_scripts/focus_*.js`, `extension/pages/focus.*` | Focus mode: full screen; finding and showing the text; its page |
+| `extension/vendor/` | Readability 0.6.0, unchanged |
 | `extension/pages/setup.*`, `learned_section.js` | The setup page; the learned section of the options |
 | Everything else in `extension/` | Vimium's page engine, with small changes |
 | `tests/`, `tools/`, `install.sh` | |
@@ -207,7 +235,8 @@ The base is Vimium 2.4.2 (commit `4046615`). Remove Vimium first, or both will a
 ## Privacy
 
 - What it learns stays in Firefox's storage for this extension, on this computer. Settings are in Firefox's synced storage, as Vimium's were.
-- It makes no network requests of its own, with one exception kept from Vimium: after a search engine's keyword, it asks some engines (Wikipedia, Google and others) for suggestions.
+- Focus mode loads a page's formula images, and its other images if you turn them on.
+- It makes no other network requests, with one exception kept from Vimium: after a search engine's keyword, it asks some engines (Wikipedia, Google and others) for suggestions.
 - Nothing is learned in private windows.
 - Web pages can't read the launcher: its requests are accepted only from its own page, and embedding that page shows nothing.
 
@@ -219,5 +248,7 @@ The base is Vimium 2.4.2 (commit `4046615`). Remove Vimium first, or both will a
 - If Arch ever drops its build flags, Firefox will disable the extension. `about:buildconfig` should list `--with-unsigned-addon-scopes=app,system`.
 
 ## Credits
+
+Readability is by Mozilla and Arc90, under the [Apache 2.0 licence](extension/vendor/Readability-LICENSE.md).
 
 Vimium is by Phil Crosby, Ilya Sukhar and [many others](CREDITS-VIMIUM), under the [MIT licence](LICENSE-VIMIUM.txt).

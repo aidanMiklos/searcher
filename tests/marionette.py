@@ -22,6 +22,8 @@ class Firefox:
             "browser.startup.homepage_override.mstone": "ignore",
             "datareporting.policy.dataSubmissionEnabled": False,
             "app.update.enabled": False,
+            # Ignore a copy of the extension installed in Firefox's own folder.
+            "extensions.sideloadScopes": 1,
             "browser.aboutwelcome.enabled": False,
             "toolkit.cosmeticAnimations.enabled": False,
             **(prefs or {}),

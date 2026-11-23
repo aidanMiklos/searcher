@@ -10,6 +10,7 @@ import "../background_scripts/tab_operations.js";
 import * as marks from "../background_scripts/marks.js";
 
 import * as searcher from "./searcher/searcher.js";
+import * as focusMode from "./focus/focus_mode.js";
 
 // NOTE(philc): This file has many superfluous return statements in its functions, as a result of
 // converting from coffeescript to es6. Many can be removed, but I didn't take the time to
@@ -385,6 +386,10 @@ const BackgroundCommands = {
     await removeTabsRelative("both", request);
   },
 
+  toggleFocusMode({ tab }) {
+    return focusMode.toggle(tab);
+  },
+
   async visitPreviousTab({ count, tab }) {
     await bgUtils.tabRecency.init();
     let tabIds = bgUtils.tabRecency.getTabsByRecency();
@@ -575,11 +580,11 @@ const HintCoordinator = {
   },
 };
 
-// These expose the user's history, so only the searcher's own page may call them, not the content
-// scripts, which share a process with web pages.
-function fromSearcherPage(handler) {
+// These expose the user's history, or text from other sites' frames. So only the extension's own
+// pages may call them, not the content scripts, which share a process with web pages.
+function fromPage(path, handler) {
   return (request, sender) => {
-    if (!sender.url?.startsWith(chrome.runtime.getURL("pages/searcher.html"))) {
+    if (!sender.url?.startsWith(chrome.runtime.getURL(path))) {
       throw new Error("Not allowed from this page.");
     }
     return handler(request);
@@ -660,7 +665,11 @@ const sendRequestHandlers = {
   async initializeFrame(_request, sender) {
     // Check whether the extension is enabled for the top frame's URL, rather than the URL of the
     // specific frame that sent this request.
-    const enabledState = exclusions.isEnabledForUrl(sender.tab.url);
+    // Focus mode's page always has the keys: the reasons for excluding a site don't apply to it.
+    const isFocusPage = sender.url?.startsWith(chrome.runtime.getURL("pages/focus.html"));
+    const enabledState = isFocusPage
+      ? { isEnabledForUrl: true, passKeys: "" }
+      : exclusions.isEnabledForUrl(sender.tab.url);
 
     const isTopFrame = sender.frameId == 0;
     if (isTopFrame) {
@@ -698,9 +707,11 @@ const sendRequestHandlers = {
     };
   },
 
-  searcherQuery: fromSearcherPage(searcher.query),
-  searcherPicked: fromSearcherPage(searcher.picked),
-  searcherForget: fromSearcherPage(searcher.forget),
+  searcherQuery: fromPage("pages/searcher.html", searcher.query),
+  searcherPicked: fromPage("pages/searcher.html", searcher.picked),
+  searcherForget: fromPage("pages/searcher.html", searcher.forget),
+  focusModeTakeArticle: fromPage("pages/focus.html", focusMode.takeArticle),
+  focusModeExited: (request) => focusMode.exited(request),
   searcherWarm: () => searcher.warm(),
 };
 
@@ -803,6 +814,8 @@ Object.assign(globalThis, {
   BackgroundCommands,
   nextZoomLevel,
 });
+
+focusMode.init();
 
 // The chrome.runtime.onStartup and onInstalled events are not fired when disabling and then
 // re-enabling the extension in developer mode, so we also initialize the extension here.

@@ -377,6 +377,12 @@ const messageHandlers = {
   showMessage(request) {
     HUD.show(request.message, 2000);
   },
+  focusModeShow(request) {
+    return FocusMode.show(request);
+  },
+  focusModeHide() {
+    return FocusMode.hide();
+  },
   openSearcher(request) {
     return Searcher.toggle(request.options ?? {});
   },
@@ -398,8 +404,14 @@ async function handleMessage(request, sender) {
   // Some request are handled elsewhere in the code base; ignore them here.
   const shouldHandleMessage = request.handler !== "userIsInteractingWithThePage" &&
     (isEnabledForUrl ||
-      ["checkEnabledAfterURLChange", "runInTopFrame", "openSearcher", "focusFrame"]
-        .includes(request.handler));
+      [
+        "checkEnabledAfterURLChange",
+        "runInTopFrame",
+        "openSearcher",
+        "focusFrame",
+        "focusModeShow",
+        "focusModeHide",
+      ].includes(request.handler));
   if (shouldHandleMessage) {
     const result = await messageHandlers[request.handler](request, sender);
     return result;

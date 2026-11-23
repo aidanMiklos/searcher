@@ -630,6 +630,14 @@ const list = [
   //
 
   {
+    name: "toggleFocusMode",
+    desc: "Focus mode: just the text, full screen",
+    group: "navigation",
+    background: true,
+    noRepeat: true,
+  },
+
+  {
     name: "toggleViewSource",
     desc: "View page source",
     group: "misc",

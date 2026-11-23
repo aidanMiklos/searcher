@@ -511,3 +511,5 @@ const getAllTextNodes = () => {
 
 globalThis.PostFindMode = PostFindMode;
 globalThis.FindMode = FindMode;
+// hud.js uses this. Content scripts share a scope, but in extension pages these are modules.
+globalThis.newPostFindMode = newPostFindMode;
