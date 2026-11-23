@@ -59,6 +59,7 @@ async function activate(newOptions) {
   reset();
   setEngine(userSearchEngines.keywordToEngine[options.keyword] ?? null);
   input.placeholder = PLACEHOLDERS[options.completer];
+  document.body.classList.toggle("commands", options.completer === "commands");
   // Add to what is already there: the user may have typed while Settings loaded.
   input.value = options.query + (options.typedText ?? "") + input.value;
   input.focus();

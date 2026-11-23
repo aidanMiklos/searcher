@@ -97,7 +97,7 @@ input {
 }
 
 ul {
-  max-height: 520px;
+  max-height: 490px;
   margin: 0;
   padding: 0 6px 6px;
   overflow-y: auto;
@@ -180,4 +180,26 @@ li.selected .detail {
 
 body.window {
   width: auto;
+}
+
+#keys {
+  padding: 5px 16px 7px;
+  border-top: 1px solid var(--line);
+  color: var(--dim);
+  font-size: 12px;
+}
+
+#keys kbd {
+  color: var(--text);
+  font: inherit;
+}
+
+#keys kbd + kbd {
+  margin-left: 12px;
+}
+
+/* Commands run where they are. */
+ul:empty + #keys,
+.commands #keys {
+  display: none;
 }
