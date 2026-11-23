@@ -23,7 +23,7 @@ fi
 
 if [ "${1:-}" = "--uninstall" ]; then
   [ -L "$link" ] && $sudo rm "$link"
-  echo "Removed. Restart Firefox."
+  echo "Removed. Quit Firefox (Ctrl+Q) and start it again."
   exit
 fi
 
@@ -45,5 +45,10 @@ if [ "${1:-}" = "--remove-vimium" ]; then
   done
 fi
 
-echo "Now restart Firefox twice: it finds the extension on the first start and runs it on the second."
-echo "It then asks once for access to all sites."
+echo "Now quit Firefox with Ctrl+Q and start it again, twice: it may find the extension on the first"
+echo "start and run it only from the second. It then asks once for access to all sites."
+echo "Closing a window isn't enough while another is open, on any virtual desktop."
+if pid=$(pgrep -xo firefox); then
+  echo "Firefox is running now (process $pid, started $(ps -o lstart= -p "$pid"))."
+  echo "If this still prints the same process after restarting, it hasn't quit: pgrep -xo firefox"
+fi

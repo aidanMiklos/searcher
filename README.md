@@ -27,7 +27,7 @@ cd ~/Projects/searcher
 ```
 
 1. The script asks for your password, to make one link in `/usr/lib/firefox/browser/extensions`.
-2. **Restart Firefox twice.** It finds the extension on the first start and runs it from the second.
+2. **Quit Firefox with <kbd>Ctrl</kbd>+<kbd>Q</kbd> and start it again, twice.** It may find the extension on the first start and run it only from the second. Closing a window isn't enough while another is open, on any virtual desktop.
 3. A setup page opens. Click **Allow on all sites**, confirm, and reload pages that are already open.
 
 If Firefox shows it as disabled, turn it on in `about:addons`.
@@ -175,7 +175,7 @@ One page found in several places is one row. The numbers are at the top of [`lea
 
 ## Changing the code
 
-There is no build step. Edit the files in `extension/` and restart Firefox.
+There is no build step. Edit the files in `extension/`, then quit Firefox (<kbd>Ctrl</kbd>+<kbd>Q</kbd>) and start it again.
 
 After changing `manifest.json`, or adding or removing files directly beside it, also run `./install.sh --match-times`. Firefox compares that file's modified time with the folder's, and reloads the extension at every start if they differ. Nothing breaks, but it is wasteful.
 
