@@ -63,22 +63,41 @@ export const bookmarks = () => bookmarksPromise ??= loadBookmarks().catch((e) =>
   throw e;
 });
 
-export async function tabs(currentTabId, incognito) {
-  const list = await chrome.tabs.query({});
-  await bgUtils.tabRecency.init();
-  return list
-    // Private tabs are listed only in private windows, and the other way around.
-    .filter((t) => t.id !== currentTabId && t.incognito === incognito && t.url)
-    .map((t) =>
+// Bookmarks and history as one list, with one entry for each page: Map(key -> entry).
+let indexPromise = null;
+export const index = () =>
+  indexPromise ??= Promise.all([bookmarks(), history()])
+    .then(([b, h]) => rank.merge([...b, ...h.values()]))
+    .catch((e) => {
+      indexPromise = null;
+      throw e;
+    });
+
+// Asking for tabs is slow when there are many, since each comes with its icon.
+let tabsPromise = null;
+const allTabs = () =>
+  tabsPromise ??= chrome.tabs.query({}).then((list) =>
+    list.filter((t) => t.url).map((t) =>
       rank.prepare({
         kind: "tab",
         url: t.url,
         title: t.title ?? "",
         tabId: t.id,
-        icon: t.favIconUrl,
-        recency: bgUtils.tabRecency.recencyScore(t.id),
+        incognito: t.incognito,
+        icon: t.favIconUrl?.startsWith("data:") ? t.favIconUrl : undefined,
       })
-    );
+    )
+  ).catch((e) => {
+    tabsPromise = null;
+    throw e;
+  });
+
+export async function tabs(currentTabId, incognito) {
+  const [list] = await Promise.all([allTabs(), bgUtils.tabRecency.init()]);
+  // Private tabs are listed only in private windows, and the other way around.
+  return list
+    .filter((t) => t.tabId !== currentTabId && t.incognito === incognito)
+    .map((t) => ({ ...t, recency: bgUtils.tabRecency.recencyScore(t.tabId) }));
 }
 
 let commandEntries = null;
@@ -94,38 +113,65 @@ export function commands() {
   );
 }
 
+// Puts a changed history entry in the index, without building it again.
+async function updateIndex(entry) {
+  if (!indexPromise) return;
+  const map = await indexPromise;
+  const old = map.get(entry.key);
+  if (!old) {
+    map.set(entry.key, entry);
+  } else if (old.url === entry.url && old.kind === "history") {
+    map.set(entry.key, old.also ? { ...entry, also: old.also } : entry);
+  } else {
+    const also = (old.also ?? []).filter((e) => e.url !== entry.url || e.kind !== "history");
+    map.set(entry.key, rank.join({ ...old, also }, entry));
+  }
+}
+
 export function init() {
   for (const event of ["onCreated", "onRemoved", "onChanged", "onMoved"]) {
-    chrome.bookmarks[event].addListener(() => bookmarksPromise = null);
+    chrome.bookmarks[event].addListener(() => {
+      bookmarksPromise = null;
+      indexPromise = null;
+    });
   }
+  const forgetTabs = () => {
+    tabsPromise = null;
+  };
+  for (const event of ["onCreated", "onRemoved", "onReplaced"]) {
+    chrome.tabs[event].addListener(forgetTabs);
+  }
+  chrome.tabs.onUpdated.addListener(forgetTabs, { properties: ["url", "title", "favIconUrl"] });
+
   chrome.history.onVisited.addListener(async (item) => {
     if (!historyPromise || !isSearchable(item.url)) return;
     const map = await historyPromise;
     const old = map.get(item.url);
-    map.set(
-      item.url,
-      historyEntry({
-        ...item,
-        title: item.title || old?.title,
-        visitCount: Math.max(item.visitCount ?? 0, (old?.visits ?? 0) + 1),
-        lastVisitTime: item.lastVisitTime ?? Date.now(),
-      }),
-    );
+    const entry = historyEntry({
+      ...item,
+      title: item.title || old?.title,
+      visitCount: Math.max(item.visitCount ?? 0, (old?.visits ?? 0) + 1),
+      lastVisitTime: item.lastVisitTime ?? Date.now(),
+    });
+    map.set(item.url, entry);
+    await updateIndex(entry);
   });
   chrome.history.onTitleChanged?.addListener(async ({ url, title }) => {
-    const entry = historyPromise && (await historyPromise).get(url);
-    if (entry) {
-      entry.title = title ?? "";
-      rank.prepare(entry);
-    }
+    const map = historyPromise && await historyPromise;
+    const old = map?.get(url);
+    if (!old) return;
+    const entry = rank.prepare({ ...old, title: title ?? "" });
+    map.set(url, entry);
+    await updateIndex(entry);
   });
   chrome.history.onVisitRemoved.addListener(async ({ allHistory, urls }) => {
-    if (!historyPromise) return;
+    indexPromise = null;
     if (allHistory) {
       historyPromise = null;
-      return;
+    } else if (historyPromise) {
+      const map = await historyPromise;
+      for (const url of urls) map.delete(url);
+      indexPromise = null;
     }
-    const map = await historyPromise;
-    for (const url of urls) map.delete(url);
   });
 }

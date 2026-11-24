@@ -9,7 +9,7 @@ const entry = (kind, url, title, extra = {}) => rank.prepare({ kind, url, title,
 const history = (url, title, visits = 1, days = 1) =>
   entry("history", url, title, { visits, lastVisit: NOW - days * DAY });
 const run = (entries, q, learned = new Learning()) =>
-  rank.rank(entries, q, learned.scores(q, NOW), NOW, 10);
+  rank.rank(rank.merge(entries).values(), q, learned.scores(q, NOW), NOW, 10);
 const urls = (results) => results.map((r) => r.entry.url);
 
 test("every term must match, in title or address", () => {
@@ -63,6 +63,13 @@ test("one page from several sources is one result", () => {
   assert.equal(r[0].entry.kind, "tab");
   assert.equal(r[0].bookmarked, true);
   assert.ok(r[0].frecency > 0);
+  // It's found by what any of them is called, and by what was learned about any address.
+  const e = [entry("bookmark", "http://example.com", "Mine"), history("https://example.com/", "Yours")];
+  assert.equal(run(e, "mine").length, 1);
+  assert.equal(run(e, "yours").length, 1);
+  const l = new Learning();
+  l.record("zz", "https://example.com/", "", NOW);
+  assert.equal(run(e, "zz", l).length, 1);
 });
 
 test("accents and case don't matter", () => {
@@ -86,9 +93,17 @@ test("plain Enter only trusts likely results", () => {
 test("fast enough for a large history", () => {
   const many = Array.from({ length: 20000 }, (_, i) =>
     history(`https://site${i}.com/some/long/path/${i}`, `Page number ${i} about things`, i % 50));
-  const start = performance.now();
-  run(many, "page 19");
-  const ms = performance.now() - start;
-  console.log(`20,000 entries: ${ms.toFixed(0)} ms`);
-  assert.ok(ms < 300);
+  const index = rank.merge(many);
+  const none = new Map();
+  for (const q of ["", "p", "page 19"]) {
+    const times = [];
+    for (let i = 0; i < 9; i++) {
+      const start = performance.now();
+      rank.rank(index.values(), q, none, NOW, 10);
+      times.push(performance.now() - start);
+    }
+    const ms = times.sort((a, b) => a - b)[4];
+    console.log(`20,000 pages, "${q}": ${ms.toFixed(1)} ms`);
+    assert.ok(ms < 60);
+  }
 });

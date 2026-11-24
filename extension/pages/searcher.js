@@ -44,6 +44,13 @@ let typed = ""; // What the user typed, while a suggestion's text is shown in it
 let lastRequest = 0;
 let pending = Promise.resolve();
 let afterHide = null;
+let active = false;
+
+// What is shown before anything is typed. It's drawn at once, and then brought up to date.
+let blankRows = null;
+const isBlank = () => options.completer === "omni" && !engine && typed.trim() === "";
+
+const settingsLoaded = Settings.onLoaded();
 
 function send(handler, data = {}) {
   return chrome.runtime.sendMessage({ handler, ...data });
@@ -54,9 +61,10 @@ async function activate(newOptions) {
     { completer: "omni", query: "", newTab: false, keyword: null, prefixCount: 1 },
     newOptions,
   );
-  await Settings.onLoaded();
-  userSearchEngines.set(Settings.get("searchEngines"));
+  active = true;
   reset();
+  if (!Settings.isLoaded()) await settingsLoaded;
+  userSearchEngines.set(Settings.get("searchEngines"));
   setEngine(userSearchEngines.keywordToEngine[options.keyword] ?? null);
   input.placeholder = PLACEHOLDERS[options.completer];
   document.body.classList.toggle("commands", options.completer === "commands");
@@ -91,18 +99,32 @@ function onInput() {
     }
   }
   typed = input.value;
+  if (isBlank() && blankRows) showRows(blankRows);
   pending = search();
 }
 
-async function search() {
+async function search(wait = false) {
   const request = ++lastRequest;
   const result = await send("searcherQuery", {
     query: typed,
     completer: options.completer,
     keyword: engine?.keyword,
+    wait,
   });
   if (request !== lastRequest) return pending; // A newer search replaced this one.
-  rows = result?.rows ?? [];
+  const newRows = result?.rows ?? [];
+  if (isBlank() && !result?.partial) blankRows = newRows;
+  // Nothing to redraw if it's what is there already; that also keeps the selection.
+  if (JSON.stringify(newRows) !== JSON.stringify(rows)) showRows(newRows);
+  // The history was still loading. Show what there is, and then the rest.
+  if (result?.partial) {
+    pending = search(true);
+    return pending;
+  }
+}
+
+function showRows(newRows) {
+  rows = newRows;
   // With nothing typed, Enter shouldn't open anything by accident.
   const selectFirst = typed.trim() !== "" || options.selectFirst;
   selection = rows.length > 0 && selectFirst ? 0 : -1;
@@ -204,6 +226,7 @@ function hide(callback = null) {
   }
   // Only act once the overlay is gone, to avoid showing it again when coming back to this tab.
   afterHide = callback;
+  active = false;
   input.value = "";
   reset();
   UIComponentMessenger.postMessage({ name: "hide" });
@@ -312,6 +335,11 @@ if (isPopup) {
   }
   activate({});
 } else {
+  // Have something to draw as soon as it's opened.
+  send("searcherQuery", { query: "", completer: "omni", wait: true }).then((result) => {
+    blankRows ??= result?.rows ?? null;
+    if (active && isBlank() && rows.length === 0 && blankRows) showRows(blankRows);
+  }).catch(() => {});
   UIComponentMessenger.init();
   UIComponentMessenger.registerHandler(({ data }) => {
     if (data.name === "activate") {
@@ -319,6 +347,7 @@ if (isPopup) {
     } else if (data.name === "hidden") {
       const callback = afterHide;
       afterHide = null;
+      active = false;
       input.value = "";
       reset();
       callback?.();

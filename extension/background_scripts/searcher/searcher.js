@@ -12,7 +12,7 @@ import * as sources from "./sources.js";
 
 const MAX_RESULTS = 10;
 const STORAGE_KEY = "learned";
-const ICONS_KEY = "icons";
+const ICON_PREFIX = "icon:";
 const MAX_ICONS = 400;
 const MAX_ICON_LENGTH = 12000;
 
@@ -35,10 +35,25 @@ chrome.runtime.onMessage.addListener((request, sender) => {
 
 // --- Site icons ----------------------------------------------------------------------------------
 
-// Extensions can't ask Firefox for the icon of a page that isn't open, so keep the ones seen.
+// Extensions can't ask Firefox for the icon of a page that isn't open, so keep the ones seen. Each
+// is stored by itself: together they are megabytes, too much to write for every new one.
+let iconCache = {};
 let iconsPromise = null;
-const icons = () =>
-  iconsPromise ??= chrome.storage.local.get(ICONS_KEY).then((r) => r[ICONS_KEY] ?? {});
+const loadIcons = () =>
+  iconsPromise ??= (async () => {
+    const all = await chrome.storage.local.get(null);
+    for (const [key, value] of Object.entries(all)) {
+      if (key.startsWith(ICON_PREFIX)) iconCache[key.slice(ICON_PREFIX.length)] ??= value;
+    }
+    // Up to version 1.1 they were one object.
+    if (all.icons) {
+      await chrome.storage.local.remove("icons");
+      for (const [host, icon] of Object.entries(all.icons)) {
+        iconCache[host] ??= icon;
+        await chrome.storage.local.set({ [ICON_PREFIX + host]: icon });
+      }
+    }
+  })();
 
 const hostOf = (url) => {
   try {
@@ -48,19 +63,19 @@ const hostOf = (url) => {
   }
 };
 
-let iconSaveTimer = null;
 async function rememberIcon(tab) {
   const icon = tab.favIconUrl;
   const host = hostOf(tab.url ?? "");
   if (tab.incognito || !host || !icon?.startsWith("data:") || icon.length > MAX_ICON_LENGTH) return;
-  const cache = await icons();
-  if (cache[host] === icon) return;
-  delete cache[host]; // Re-adding moves it to the end; the oldest are dropped first.
-  cache[host] = icon;
-  const hosts = Object.keys(cache);
-  for (const old of hosts.slice(0, Math.max(0, hosts.length - MAX_ICONS))) delete cache[old];
-  clearTimeout(iconSaveTimer);
-  iconSaveTimer = setTimeout(() => chrome.storage.local.set({ [ICONS_KEY]: cache }), 1000);
+  await loadIcons();
+  if (iconCache[host] === icon) return;
+  delete iconCache[host]; // Re-adding moves it to the end; the oldest are dropped first.
+  iconCache[host] = icon;
+  await chrome.storage.local.set({ [ICON_PREFIX + host]: icon });
+  const hosts = Object.keys(iconCache);
+  const old = hosts.slice(0, Math.max(0, hosts.length - MAX_ICONS));
+  for (const h of old) delete iconCache[h];
+  if (old.length > 0) await chrome.storage.local.remove(old.map((h) => ICON_PREFIX + h));
 }
 
 // --- Queries -------------------------------------------------------------------------------------
@@ -76,53 +91,61 @@ export function parseQuery(query, completer) {
   return { completer, text: query.trim() };
 }
 
+// How long to wait for the history to load before answering without it.
+const PATIENCE = 40;
+
+const within = (promise, ms) =>
+  Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(null), ms))]);
+
+// Everything, with one entry for each page. `partial` is set if history and bookmarks weren't ready.
+async function omniEntries(store, tab, wait) {
+  const tabs = rank.merge(await sources.tabs(tab.id, tab.incognito));
+  const index = wait ? await sources.index() : await within(sources.index(), PATIENCE);
+  const entries = [];
+  for (const [key, entry] of tabs) {
+    const other = index?.get(key);
+    entries.push(other ? rank.join(entry, other) : entry);
+  }
+  for (const [key, entry] of index ?? []) if (!tabs.has(key)) entries.push(entry);
+  // Learned pages which have since left history and bookmarks can still be offered.
+  for (const [url, item] of store.items) {
+    if (url.startsWith("command:")) continue;
+    const key = rank.dedupeKey(url);
+    if (tabs.has(key) || index?.has(key)) continue;
+    entries.push(rank.prepare({ kind: "history", url, title: item.title, visits: 1 }));
+  }
+  return { entries, partial: !index };
+}
+
 async function entriesFor(completer, tab) {
-  const incognito = tab.incognito;
   switch (completer) {
     case "tabs":
-      return await sources.tabs(tab.id, incognito);
+      return await sources.tabs(tab.id, tab.incognito);
     case "bookmarks":
-      return await sources.bookmarks();
+      return rank.merge(await sources.bookmarks()).values();
     case "history":
-      return [...(await sources.history()).values()];
-    case "commands":
+      return rank.merge((await sources.history()).values()).values();
+    default:
       return sources.commands();
-    default: {
-      const [tabs, bookmarks, history] = await Promise.all([
-        sources.tabs(tab.id, incognito),
-        sources.bookmarks(),
-        sources.history(),
-      ]);
-      return [...tabs, ...bookmarks, ...history.values()];
-    }
   }
 }
 
-// Learned pages which have since left history and bookmarks can still be offered.
-function learnedEntries(store, entries) {
-  const known = new Set(entries.map((e) => e.url));
-  return [...store.items]
-    .filter(([url]) => !url.startsWith("command:") && !known.has(url))
-    .map(([url, item]) => rank.prepare({ kind: "history", url, title: item.title, visits: 1 }));
-}
-
-function toRow(result, iconCache) {
+function toRow(result) {
   const e = result.entry;
   const row = {
     kind: e.kind,
-    title: result.title || e.title || e.shortUrl,
+    title: e.title || e.shortUrl,
     url: e.url,
     detail: e.kind === "bookmark" && e.folder ? `${e.shortUrl}  ·  ${e.folder}` : e.shortUrl,
     bookmarked: result.bookmarked,
     learned: result.learned > 0,
-    score: result.score,
   };
   if (e.kind === "command") {
     row.command = e.command.name;
     row.detail = e.command.name;
     row.registryEntry = commandRegistryEntry(e.command);
   } else {
-    row.icon = e.icon?.startsWith("data:") ? e.icon : iconCache[hostOf(e.url)];
+    row.icon = e.icon ?? iconCache[hostOf(e.url)];
     row.tabId = e.tabId;
   }
   return row;
@@ -170,21 +193,26 @@ export async function query(request) {
   }
 
   const { completer, text } = parseQuery(request.query, request.completer);
-  const [store, iconCache] = await Promise.all([learning(), icons()]);
+  const store = await learning();
+  loadIcons(); // Results don't wait for these.
   const now = Date.now();
   const learned = store.scores(text, now);
-  let entries = await entriesFor(completer, tab);
-  if (completer === "omni") entries = entries.concat(learnedEntries(store, entries));
 
-  if (text === "" && completer === "tabs") {
-    entries.sort((a, b) => b.recency - a.recency);
-    return { rows: entries.slice(0, 30).map((entry) => toRow({ entry, learned: 0 }, iconCache)) };
+  if (completer === "tabs" && text === "") {
+    const tabs = await sources.tabs(tab.id, tab.incognito);
+    tabs.sort((a, b) => b.recency - a.recency);
+    return { rows: tabs.slice(0, 30).map((entry) => toRow({ entry, learned: 0 })) };
   }
+
+  let entries;
+  let partial = false;
+  if (completer === "omni") ({ entries, partial } = await omniEntries(store, tab, request.wait));
+  else entries = await entriesFor(completer, tab);
 
   const limit = completer === "commands" ? 100 : MAX_RESULTS;
   const results = rank.rank(entries, text, learned, now, limit);
-  const rows = results.map((r) => toRow(r, iconCache));
-  if (completer !== "omni" || text === "") return { rows };
+  const rows = results.map(toRow);
+  if (completer !== "omni" || text === "") return { rows, partial };
 
   // Offer the typed text itself, as an address or as a web search.
   const search = { kind: "search", title: text, detail: "Search the web", query: text };
@@ -197,7 +225,7 @@ export async function query(request) {
   } else {
     rows.splice(rank.isConfident(results[0]) ? 1 : 0, 0, search);
   }
-  return { rows: rows.slice(0, MAX_RESULTS + 1) };
+  return { rows: rows.slice(0, MAX_RESULTS + 1), partial };
 }
 
 // --- Picks ---------------------------------------------------------------------------------------
@@ -222,7 +250,7 @@ export async function forget({ row }) {
 }
 
 export async function warm() {
-  await Promise.all([sources.history(), sources.bookmarks(), learning(), icons()]);
+  await Promise.all([sources.index(), learning(), loadIcons()]);
 }
 
 // --- First run -----------------------------------------------------------------------------------
@@ -300,8 +328,26 @@ async function askForSiteAccess() {
   await chrome.tabs.create({ url: chrome.runtime.getURL("pages/setup.html") });
 }
 
+// Firefox unloads a background page after 30 idle seconds, and then the next search would have to
+// load everything again. Any call to the browser starts those 30 seconds over.
+function stayAwake() {
+  setInterval(() => chrome.runtime.getPlatformInfo(), 20 * 1000);
+}
+
+// Content scripts can't ask which key the user chose. Knowing it lets them open the searcher without
+// going through here.
+async function shareShortcut() {
+  const all = await chrome.commands.getAll();
+  const shortcut = all.find((c) => c.name === "open-searcher")?.shortcut ?? "";
+  await chrome.storage.session.set({ searcherShortcut: shortcut });
+}
+
 export function init() {
   sources.init();
+  stayAwake();
+  shareShortcut();
+  chrome.commands.onChanged?.addListener(shareShortcut);
+  warm().catch(() => {});
   askForSiteAccess();
   chrome.action.onClicked.addListener((tab) => openIn(tab, { completer: "omni" }));
   chrome.commands.onCommand.addListener((name, tab) => {

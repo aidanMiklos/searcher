@@ -96,9 +96,58 @@ const Searcher = {
   typedText: "",
   wasCancelled: false,
 
+  // The browser-wide shortcut. The page gets a key before the browser does, so it can be handled
+  // here at once, rather than by way of the background page. Only the top frame does: elsewhere the
+  // browser handles it.
+  shortcut: null,
+
+  async loadShortcut() {
+    if (!DomUtils.isTopFrame()) return;
+    const key = "searcherShortcut";
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "session" && changes[key]) this.shortcut = changes[key].newValue;
+    });
+    this.shortcut ??= (await chrome.storage.session.get(key))[key];
+  },
+
+  isShortcut(event) {
+    if (!this.shortcut) return false;
+    const parts = this.shortcut.split("+");
+    const key = parts.pop();
+    const has = (name) => parts.includes(name);
+    if (
+      event.ctrlKey !== (has("Ctrl") || has("MacCtrl")) || event.altKey !== has("Alt") ||
+      event.shiftKey !== has("Shift") || event.metaKey !== has("Command")
+    ) {
+      return false;
+    }
+    if (key === "Space") return event.code === "Space";
+    return event.key.toUpperCase() === key.toUpperCase();
+  },
+
+  // Loads the searcher's page ahead of time, when a key is pressed which may begin the shortcut.
+  prepare(event) {
+    if (this.searcherUI || !this.shortcut || !Settings.isLoaded()) return;
+    const modifier = { Control: "Ctrl", Alt: "Alt", Meta: "Command" }[event.key];
+    if (!modifier || !this.shortcut.split("+").includes(modifier)) return;
+    if (!(document.documentElement instanceof HTMLElement) || !document.head) return;
+    this.init();
+  },
+
   installKeyBuffer() {
+    this.loadShortcut();
     const onKey = (event) => {
-      if (!this.isOpening || !event.isTrusted) return;
+      if (!event.isTrusted) return;
+      if (event.type === "keydown" && !this.isOpening && chrome.runtime?.id != null) {
+        this.prepare(event);
+        if (this.isShortcut(event)) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          if (!event.repeat) this.toggle({ completer: "omni" });
+          return;
+        }
+      }
+      if (!this.isOpening) return;
       if (event.type === "keydown") {
         if (event.key === "Escape") {
           this.wasCancelled = true;

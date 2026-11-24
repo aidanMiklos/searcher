@@ -119,6 +119,16 @@ A result's score adds up:
 
 One page found in several places is one row. The numbers are at the top of [`learning.js`](extension/background_scripts/searcher/learning.js) and in [`rank.js`](extension/background_scripts/searcher/rank.js).
 
+## What makes it fast
+
+On a copy of a 16,000-page history, results show about 10 ms after the shortcut.
+
+- **The background page stays awake.** Firefox unloads one after 30 idle seconds, and then the first search has to load everything again (a third of a second). A harmless call every 20 seconds prevents that, at the cost of keeping the history in memory.
+- **The page opens the launcher itself.** It gets the shortcut before the browser does, so nothing waits for the background page. Where that isn't possible, the browser's own shortcut does it.
+- **It loads when <kbd>Ctrl</kbd> goes down**, before the rest of the shortcut. (Or whichever modifier the shortcut has.)
+- **The last results are drawn at once**, then brought up to date.
+- **Bookmarks and history are merged once** and then kept up to date, not on every keystroke.
+
 ## Keys
 
 `?` shows these in the browser, with your own mappings. Most take a count: `5j`, `3x`.

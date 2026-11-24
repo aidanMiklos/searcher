@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Searcher",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "A keyboard launcher for tabs, bookmarks and history that learns what you type, plus Vim-style page keys.",
   "browser_specific_settings": {
     "gecko": {
