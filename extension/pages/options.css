@@ -192,7 +192,8 @@ input[name="scrollStepSize"] {
 
 textarea[name="userDefinedLinkHintCss"],
 textarea[name="keyMappings"],
-textarea[name="searchEngines"] {
+textarea[name="searchEngines"],
+textarea[name="searcherGroups"] {
   width: 100%;
   min-height: 140px;
   white-space: pre;

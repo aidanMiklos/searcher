@@ -79,6 +79,7 @@ Firefox doesn't allow extensions in some pages (`about:`, addons.mozilla.org, an
 | `> pin` | Commands only |
 | `example.org` | That address |
 | `w alan turing` | A search engine with the keyword `w` (set them in the options) |
+| `c git` | The page `git` in the group `c` (set them in the options, see [Groups](#groups)) |
 | Anything else | A web search, with your default engine |
 
 Nothing typed shows your most used pages.
@@ -97,6 +98,24 @@ The first row is what <kbd>Enter</kbd> opens. If no result is a likely guess, th
 | <kbd>Shift</kbd>+<kbd>Delete</kbd> | Forget: what was learned about this page and, for a *History* row, **its browser history too** |
 | <kbd>Backspace</kbd> at the start | Leave a search engine |
 | <kbd>Esc</kbd>, <kbd>Ctrl</kbd>+<kbd>[</kbd> | Close |
+
+### Groups
+
+In the options, under **Groups**, give groups of pages words of their own:
+
+```
+c: Cheat sheets
+c git http://localhost:7070/apps/notes/#git-cheat-sheet Git cheat sheet
+c pgdocs https://www.postgresql.org/search/?q=%s PostgreSQL docs
+```
+
+- `c` and a space searches only that group. Nothing more typed lists all of it.
+- `c git` puts that page first. The rest of the group still matches by word and title.
+- With `%s` in the address, what follows the page's word is searched: `c pgdocs window functions`.
+- If you run [homebase](https://github.com/aidanMiklos/homebase), an **Add homebase cheat sheets** button appears there. It fills in your sheets (from `localhost:7070`) under `c`, or under a group already named *Cheat sheets*. Click it again after adding a sheet; existing lines are kept. Without homebase running, the button isn't shown.
+- Picks are learned as for any page.
+
+For a search from anywhere, a search engine is the same thing: `s: https://www.google.com/search?q=%s` under **Custom search engines** makes `s anything` a search. A search engine's keyword wins over a group with the same word, and the options say so.
 
 ## How it learns
 

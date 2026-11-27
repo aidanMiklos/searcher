@@ -432,6 +432,29 @@ def test_engine_keyword(t):
     t.keys("Escape")
 
 
+def test_group(t):
+    """"t " searches only the group, "t al" opens its page, and Backspace leaves the group."""
+    t.go("/")
+    t.open("t ")
+    scope = t.in_searcher("return document.querySelector('#scope').textContent")
+    assert scope == "Test pages", scope
+    assert [r["title"] for r in t.rows()] == ["Alpha page", "Beta page", "Gamma search"], t.rows()
+    t.type("be")
+    t.until(lambda: selected(t.rows()) and selected(t.rows())["title"] == "Beta page", "Beta first")
+    assert t.rows()[0]["kind"] == "Test pages", t.rows()
+    t.keys("Enter")
+    t.at("/beta")
+    t.open("t q two words")
+    t.until(lambda: t.rows() and t.rows()[0]["title"] == "two words", "a search row")
+    t.keys("Enter")
+    t.at("/gamma?q=two+words")
+    t.open("t ")
+    t.keys("Backspace")
+    t.until(lambda: t.in_searcher("return document.querySelector('#scope').hidden"), "group left")
+    assert t.in_searcher("return document.querySelector('input').value") == "t"
+    t.keys("Escape")
+
+
 def test_excluded_site(t):
     """The shortcut works where the Vim keys are off, and the page never sees what is typed."""
     t.go("/excluded")
@@ -842,7 +865,9 @@ def main():
     (ext / "local").mkdir()
     (ext / "local" / "settings.json").write_text(
         '{"keyMappings": "map J nextTab\\nmap K previousTab", "settingsVersion": "2.4.2",'
-        ' "exclusionRules": [{"pattern": "%s/excluded*", "passKeys": ""}]}' % BASE)
+        ' "exclusionRules": [{"pattern": "%s/excluded*", "passKeys": ""}],'
+        ' "searcherGroups": "t: Test pages\\nt al %s/alpha Alpha page\\nt be %s/beta Beta page'
+        '\\nt q %s/gamma?q=%%s Gamma search"}' % (BASE, BASE, BASE, BASE))
     ff = Firefox(prefs={"extensions.openPopupWithoutUserGesture.enabled": False})
     failed = 0
     try:

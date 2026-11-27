@@ -8,6 +8,7 @@ import "../lib/settings.js";
 import "../lib/keyboard_utils.js";
 import * as UIComponentMessenger from "./ui_component_messenger.js";
 import * as userSearchEngines from "../background_scripts/user_search_engines.js";
+import * as groups from "../background_scripts/searcher/groups.js";
 
 // A page can embed this one, so only believe "?popup" when not embedded.
 const isPopup = /^\?(popup$|window=)/.test(location.search) && globalThis.top === globalThis;
@@ -28,6 +29,7 @@ const KIND_LABELS = {
   search: "Web search",
   engine: "Search",
   url: "Address",
+  page: "Page",
 };
 
 const KIND_SYMBOLS = { command: ">", search: "?", engine: "?", url: "↗" };
@@ -38,6 +40,8 @@ const scope = document.querySelector("#scope");
 
 let options = {};
 let engine = null; // The user's search engine, once its keyword and a space are typed.
+let group = null; // A group of pages from the options, the same way.
+let groupsByWord = new Map();
 let rows = [];
 let selection = -1;
 let typed = ""; // What the user typed, while a suggestion's text is shown in its place.
@@ -48,7 +52,7 @@ let active = false;
 
 // What is shown before anything is typed. It's drawn at once, and then brought up to date.
 let blankRows = null;
-const isBlank = () => options.completer === "omni" && !engine && typed.trim() === "";
+const isBlank = () => options.completer === "omni" && !engine && !group && typed.trim() === "";
 
 const settingsLoaded = Settings.onLoaded();
 
@@ -65,6 +69,7 @@ async function activate(newOptions) {
   reset();
   if (!Settings.isLoaded()) await settingsLoaded;
   userSearchEngines.set(Settings.get("searchEngines"));
+  groupsByWord = groups.parse(Settings.get("searcherGroups")).groups;
   setEngine(userSearchEngines.keywordToEngine[options.keyword] ?? null);
   input.placeholder = PLACEHOLDERS[options.completer];
   document.body.classList.toggle("commands", options.completer === "commands");
@@ -83,18 +88,30 @@ function reset() {
 
 function setEngine(newEngine) {
   engine = newEngine;
+  group = null;
   scope.hidden = !engine;
   scope.textContent = engine?.description ?? "";
+}
+
+function setGroup(newGroup) {
+  setEngine(null);
+  group = newGroup;
+  scope.hidden = !group;
+  scope.textContent = group?.name ?? "";
 }
 
 // --- Searching -----------------------------------------------------------------------------------
 
 function onInput() {
-  if (!engine && options.completer === "omni") {
-    // "w turing" => search for "turing" with the engine called "w".
+  if (!engine && !group && options.completer === "omni") {
+    // "w turing" => search for "turing" with the engine called "w"; "c git" => the page "git" in
+    // the group "c".
     const found = input.value.match(/^\s*(\S+)\s+(.*)$/);
     if (found && Object.hasOwn(userSearchEngines.keywordToEngine, found[1])) {
       setEngine(userSearchEngines.keywordToEngine[found[1]]);
+      input.value = found[2];
+    } else if (found && groupsByWord.has(found[1])) {
+      setGroup(groupsByWord.get(found[1]));
       input.value = found[2];
     }
   }
@@ -109,6 +126,7 @@ async function search(wait = false) {
     query: typed,
     completer: options.completer,
     keyword: engine?.keyword,
+    group: group?.word,
     wait,
   });
   if (request !== lastRequest) return pending; // A newer search replaced this one.
@@ -184,7 +202,7 @@ function render() {
       highlighted("title", row.title, terms),
       highlighted("detail", row.detail, row.kind === "search" ? [] : terms),
     );
-    let label = KIND_LABELS[row.kind];
+    let label = row.kind === "page" ? row.group : KIND_LABELS[row.kind];
     if (row.kind === "tab" && row.bookmarked) label += " ★";
     li.append(iconFor(row), text, el("div", "kind", label));
     li.addEventListener("mousemove", () => {
@@ -261,7 +279,9 @@ async function choose(event) {
 
 async function forgetSelected() {
   const row = rows[selection];
-  if (!row || !(row.url || row.command) || ["url", "engine"].includes(row.kind)) return;
+  if (!row || !(row.url || row.command) || ["url", "engine"].includes(row.kind) || row.search) {
+    return;
+  }
   await send("searcherForget", { row });
   pending = search();
 }
@@ -301,9 +321,9 @@ function onKeyDown(event) {
     choose(event);
   } else if (key === "Delete" && event.shiftKey) {
     forgetSelected();
-  } else if (key === "Backspace" && engine && input.selectionEnd === 0) {
-    // Bring back the search engine's keyword.
-    const { keyword } = engine;
+  } else if (key === "Backspace" && (engine || group) && input.selectionEnd === 0) {
+    // Bring back the search engine's or the group's word.
+    const keyword = engine?.keyword ?? group.word;
     setEngine(null);
     input.value = keyword + input.value;
     input.setSelectionRange(keyword.length, keyword.length);

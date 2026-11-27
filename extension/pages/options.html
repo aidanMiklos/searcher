@@ -61,6 +61,24 @@ b: http://b.com/?q=%s description
           For search completion, see <a href="doc_search_completion.html" target="_blank">here</a>.
         </div>
 
+        <h2>Groups</h2>
+        <textarea name="searcherGroups" spellcheck="false"></textarea>
+        <div class="example">
+          Words for groups of pages. In the searcher, type a group's word and a space to search only
+          that group, and then a page's word to open it. Format:<br>
+          <pre>
+c: Cheat sheets
+c git http://localhost:7070/apps/notes/#git-cheat-sheet Git
+c pgdocs https://www.postgresql.org/search/?q=%s PostgreSQL docs</pre>
+          With <code>%s</code> in the address, what you type after the page's word is searched:
+          <code>c pgdocs window functions</code>. For a search from anywhere, add a search engine
+          above, such as <code>s: https://www.google.com/search?q=%s</code>.<br>
+          <span id="homebase-sheets" hidden>
+            <button id="add-homebase-sheets" type="button">Add homebase cheat sheets</button>
+            <span id="homebase-sheets-status"></span>
+          </span>
+        </div>
+
         <h2>New tab URL</h2>
         <div id="new-tab-url-container">
           <input

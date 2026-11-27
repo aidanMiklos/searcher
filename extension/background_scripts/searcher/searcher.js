@@ -8,6 +8,7 @@ import * as userSearchEngines from "../user_search_engines.js";
 import * as completionSearch from "../completion/search_wrapper.js";
 import { Learning, normalizeText } from "./learning.js";
 import * as rank from "./rank.js";
+import * as groups from "./groups.js";
 import * as sources from "./sources.js";
 
 const MAX_RESULTS = 10;
@@ -192,6 +193,15 @@ export async function query(request) {
     if (engine) return { rows: await engineRows(engine, request.query.trim()) };
   }
 
+  if (request.group) {
+    const group = groups.parse(Settings.get("searcherGroups")).groups.get(request.group);
+    if (group) {
+      const text = request.query.trim();
+      const learned = (await learning()).scores(text, Date.now());
+      return { rows: groups.results(group, text, learned, Date.now()) };
+    }
+  }
+
   const { completer, text } = parseQuery(request.query, request.completer);
   const store = await learning();
   loadIcons(); // Results don't wait for these.
@@ -235,6 +245,7 @@ export async function picked({ query, completer, row, tab }) {
   let key = null;
   if (row.kind === "command") key = "command:" + row.command;
   else if (["tab", "bookmark", "history", "url"].includes(row.kind)) key = row.url;
+  else if (row.kind === "page" && !row.search) key = row.url;
   if (!key) return;
   const { text } = parseQuery(query, completer);
   const store = await learning();

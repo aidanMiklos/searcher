@@ -72,6 +72,22 @@ w: https://www.wikipedia.org/w/index.php?title=Special:Search&search=%s Wikipedi
 # az: https://www.amazon.com/s/?field-keywords=%s
 # qw: https://www.qwant.com/?q=%s Qwant\
 `,
+  // Groups of pages for the searcher. See background_scripts/searcher/groups.js.
+  searcherGroups: `\
+# A group: its word, a colon, then its name.
+#
+# c: Cheat sheets
+#
+# A page in it: the group's word, the page's word, its address, then a title.
+# In the searcher, "c git" opens it; "c " searches only the group.
+#
+# c git http://localhost:7070/apps/notes/#git-cheat-sheet Git cheat sheet
+#
+# With %s in the address, what follows the page's word is searched:
+# "c pgdocs window functions".
+#
+# c pgdocs https://www.postgresql.org/search/?q=%s PostgreSQL docs\
+`,
   newTabDestination: newTabDestinations.browserNewTabPage,
   newTabCustomUrl: "",
   grabBackFocus: false,

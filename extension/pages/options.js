@@ -3,6 +3,7 @@ import * as exclusionRulesEditor from "./exclusion_rules_editor.js";
 import * as commands from "../background_scripts/commands.js";
 import * as userSearchEngines from "../background_scripts/user_search_engines.js";
 import * as learnedSection from "./learned_section.js";
+import * as groups from "../background_scripts/searcher/groups.js";
 
 const options = {
   filterLinkHints: "boolean",
@@ -19,6 +20,7 @@ const options = {
   regexFindMode: "boolean",
   scrollStepSize: "number",
   searchEngines: "string",
+  searcherGroups: "string",
   settingsVersion: "string", // This is a hidden field.
   smoothScroll: "boolean",
   userDefinedLinkHintCss: "string",
@@ -89,6 +91,14 @@ export async function init() {
       save();
     }
   });
+
+  document.querySelector("#add-homebase-sheets").addEventListener("click", async () => {
+    await addHomebaseSheets();
+    showValidationErrors();
+    onUpdated();
+  });
+
+  showHomebaseIfRunning();
 
   exclusionRulesEditor.Editor.init();
   exclusionRulesEditor.Editor.addEventListener("input", onUpdated);
@@ -193,6 +203,19 @@ function getValidationErrors() {
   parsed = userSearchEngines.parseConfig(text);
   if (parsed.validationErrors.length > 0) {
     results["searchEngines"] = parsed.validationErrors.join("\n");
+  }
+
+  // searcherGroups field.
+  text = getEl("searcherGroups").value.trim();
+  parsed = groups.parse(text);
+  const engines = userSearchEngines.parseConfig(getEl("searchEngines").value).keywordToEngine;
+  for (const word of parsed.groups.keys()) {
+    if (Object.hasOwn(engines, word)) {
+      parsed.errors.push(`"${word}" is also a search engine's keyword; the search engine wins.`);
+    }
+  }
+  if (parsed.errors.length > 0) {
+    results["searcherGroups"] = parsed.errors.join("\n");
   }
 
   // linkHintCharacters field.
@@ -308,6 +331,56 @@ function maintainLinkHintsView() {
     document.querySelector("#wait-for-enter"),
     isFilteredLinkhints,
   );
+}
+
+const HOMEBASE = "http://localhost:7070";
+
+// The homebase button is only shown to people who run homebase.
+async function showHomebaseIfRunning() {
+  try {
+    const response = await fetch(HOMEBASE + "/api/notes", { signal: AbortSignal.timeout(1500) });
+    if (response.ok) document.querySelector("#homebase-sheets").hidden = false;
+  } catch {
+    // Not running here.
+  }
+}
+
+// Adds homebase's cheat sheets to the group "c", or to a group called "Cheat sheets" if there is
+// one. Pages already in the list are left as they are.
+async function addHomebaseSheets() {
+  const status = document.querySelector("#homebase-sheets-status");
+  const field = getEl("searcherGroups");
+  let notes;
+  try {
+    const response = await fetch(HOMEBASE + "/api/notes");
+    notes = (await response.json()).notes;
+  } catch {
+    status.textContent = `Couldn't reach homebase at ${HOMEBASE}.`;
+    return;
+  }
+  const sheets = notes.filter((n) => n.type === "sheet");
+  const { groups: parsed } = groups.parse(field.value);
+  const existing = [...parsed.values()].find((g) => /cheat ?sheets?/i.test(g.name));
+  const word = existing?.word ?? "c";
+  const group = parsed.get(word);
+  const lines = [];
+  if (!group) lines.push(`${word}: Cheat sheets`);
+  const urls = new Set(group?.pages.map((p) => p.url));
+  const tags = new Set(group?.pages.map((p) => p.tag));
+  let added = 0;
+  for (const sheet of sheets) {
+    const url = `${HOMEBASE}/apps/notes/#${sheet.id}`;
+    if (urls.has(url)) continue;
+    let tag = sheet.id.replace(/-cheat-sheet$/, "");
+    for (let n = 2; tags.has(tag); n++) tag = sheet.id.replace(/-cheat-sheet$/, "") + n;
+    tags.add(tag);
+    lines.push(`${word} ${tag} ${url} ${sheet.title || tag}`);
+    added++;
+  }
+  if (lines.length > 0) field.value = field.value.replace(/\s*$/, "\n\n") + lines.join("\n");
+  status.textContent = added > 0
+    ? `Added ${added} of ${sheets.length} cheat sheets to "${word}". Save to use them.`
+    : `All ${sheets.length} cheat sheets are already in "${word}".`;
 }
 
 export function prepareBackupSettings() {
