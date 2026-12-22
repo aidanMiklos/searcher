@@ -82,12 +82,17 @@ async function rememberIcon(tab) {
 // --- Queries -------------------------------------------------------------------------------------
 
 // A leading symbol narrows the search, as in Firefox's address bar.
-const PREFIXES = { "*": "bookmarks", "%": "tabs", "^": "history", ">": "commands" };
+// ":" also means commands, as in Vim: ":read".
+const PREFIXES = { "*": "bookmarks", "%": "tabs", "^": "history", ">": "commands", ":": "commands" };
 
 export function parseQuery(query, completer) {
   const symbol = query.trimStart()[0];
   if (completer === "omni" && PREFIXES[symbol]) {
     return { completer: PREFIXES[symbol], text: query.trimStart().slice(1).trim() };
+  }
+  // The ":" key already opens commands, and a second ":" is typed out of habit.
+  if (completer === "commands" && (symbol === ":" || symbol === ">")) {
+    return { completer, text: query.trimStart().slice(1).trim() };
   }
   return { completer, text: query.trim() };
 }
@@ -290,9 +295,40 @@ function isRestricted(url) {
   return !/^(https?|file|ftp):/.test(url ?? "") || RESTRICTED.test(hostOf(url));
 }
 
-// Not async: Firefox only focuses the popup if it's opened directly by the key press or click.
+// Whether each tab's page has the content script: true once its top frame says so, false if it
+// finished loading without saying so. Firefox's PDF viewer has an ordinary web address but never
+// runs extensions, so only this tells it apart in time. A tab missing here is still loading, or
+// was loaded before the background page last started.
+const hasScript = new Map();
+
+export function scriptReady(tabId) {
+  hasScript.set(tabId, true);
+}
+
+// What the browser shortcuts open. "keyword" picks a search engine from the options page.
+const SHORTCUTS = {
+  "open-searcher": { completer: "omni" },
+  "open-tabs": { completer: "tabs", selectFirst: true },
+  "search-bookmarks": { completer: "bookmarks", selectFirst: true },
+  "search-youtube": { completer: "omni", keyword: "y" },
+  "search-wikipedia": { completer: "omni", keyword: "w" },
+};
+
+// The options of the searcher opened last. A popup or window can't be handed them as it opens,
+// so it asks for them once it has loaded.
+let pendingOptions = {};
+
+export function popupOptions() {
+  const options = pendingOptions;
+  pendingOptions = {};
+  return options;
+}
+
+// Not async: Firefox only opens and focuses the popup if it's asked to directly by the key press
+// or click. After an await it refuses, so the popup can't be the fallback for a failed message.
 function openIn(tab, options) {
-  if (isRestricted(tab.url)) {
+  pendingOptions = options;
+  if (isRestricted(tab.url) || hasScript.get(tab.id) === false) {
     openPopup(tab);
   } else {
     chrome.tabs.sendMessage(tab.id, { handler: "openSearcher", options }, { frameId: 0 })
@@ -363,9 +399,17 @@ export function init() {
   chrome.action.onClicked.addListener((tab) => openIn(tab, { completer: "omni" }));
   chrome.commands.onCommand.addListener((name, tab) => {
     if (!tab) return;
-    if (name === "open-searcher") openIn(tab, { completer: "omni" });
-    else if (name === "open-tabs") openIn(tab, { completer: "tabs", selectFirst: true });
+    if (SHORTCUTS[name]) openIn(tab, SHORTCUTS[name]);
   });
+  // A new page forgets what was known. Once it has loaded, its script has had ample time to say
+  // it's there: a page still silent then has none.
+  chrome.webNavigation.onCommitted.addListener(({ tabId, frameId }) => {
+    if (frameId === 0) hasScript.delete(tabId);
+  });
+  chrome.webNavigation.onCompleted.addListener(({ tabId, frameId }) => {
+    if (frameId === 0 && !hasScript.has(tabId)) hasScript.set(tabId, false);
+  });
+  chrome.tabs.onRemoved.addListener((tabId) => hasScript.delete(tabId));
   chrome.tabs.onUpdated.addListener((_id, changes, tab) => {
     if (changes.favIconUrl) rememberIcon(tab);
   });

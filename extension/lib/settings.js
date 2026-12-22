@@ -57,6 +57,7 @@ div > .vimiumHintMarker > .matchingCharacter {
   // put in an example search engine
   searchEngines: `\
 w: https://www.wikipedia.org/w/index.php?title=Special:Search&search=%s Wikipedia
+y: https://www.youtube.com/results?search_query=%s YouTube
 
 # More examples.
 #
@@ -65,7 +66,6 @@ w: https://www.wikipedia.org/w/index.php?title=Special:Search&search=%s Wikipedi
 #
 # g: https://www.google.com/search?q=%s Google
 # l: https://www.google.com/search?q=%s&btnI I'm feeling lucky...
-# y: https://www.youtube.com/results?search_query=%s Youtube
 # gm: https://www.google.com/maps?q=%s Google maps
 # b: https://www.bing.com/search?q=%s Bing
 # d: https://duckduckgo.com/?q=%s DuckDuckGo

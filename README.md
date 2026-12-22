@@ -59,14 +59,18 @@ It writes `extension/local/learned.json`. On its first run the extension reads t
 | <kbd>Ctrl</kbd>+<kbd>Space</kbd> | Anywhere, also while typing in a page and on sites where the other keys are off. Press it again to close. |
 | The toolbar button | The same |
 | `o` / `O` | The same, from the page keys; `O` opens the result in a new tab |
-| `b` / `B` | Bookmarks only |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> | Bookmarks only, anywhere (also `gb`, and `b` / `B` from the page keys) |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Y</kbd> | Search YouTube, anywhere (also `gy`) |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>W</kbd> | Search Wikipedia, anywhere (also `gw`) |
 | `T` | Open tabs only, most recent first |
 | `:` | Commands: everything the keys can do, by name |
 | `ge` / `gE` | Edit the current address |
 
-To change the shortcut: `about:addons` → gear → *Manage Extension Shortcuts*. A shortcut for tabs only can be set there too.
+To change the shortcuts: `about:addons` → gear → *Manage Extension Shortcuts*. A shortcut for tabs only can be set there too.
 
-Firefox doesn't allow extensions in some pages (`about:`, addons.mozilla.org, and so on). There the launcher opens as a popup under the toolbar button, or as a small window.
+The shortcuts with <kbd>Ctrl</kbd> work everywhere, PDFs included. The others (`gb`, `gy`, `gw` and the rest) are page keys, which Firefox doesn't allow in some pages.
+
+Firefox doesn't allow extensions in some pages (`about:`, addons.mozilla.org, and so on). The same goes for its PDF viewer. There the launcher opens as a popup under the toolbar button.
 
 ### What you can type
 
@@ -76,9 +80,10 @@ Firefox doesn't allow extensions in some pages (`about:`, addons.mozilla.org, an
 | `* recipes` | Bookmarks only |
 | `% mail` | Open tabs only |
 | `^ news` | History only |
-| `> pin` | Commands only |
+| `> pin` or `:pin` | Commands only |
 | `example.org` | That address |
-| `w alan turing` | A search engine with the keyword `w` (set them in the options) |
+| `w alan turing` | A search engine with the keyword `w`, Wikipedia (set them in the options) |
+| `y lofi` | YouTube |
 | `c git` | The page `git` in the group `c` (set them in the options, see [Groups](#groups)) |
 | Anything else | A web search, with your default engine |
 
@@ -193,6 +198,7 @@ On a copy of a 16,000-page history, results show about 10 ms after the shortcut.
 | `r` `R` | Reload, without the cache |
 | `zi` `zo` `z0` | Zoom in, out, reset |
 | `gs` | View source |
+| `:read` | JavaScript off in this tab, or back on. It reloads the page and stays off through reloads and links until you turn it on again or close the tab; the toolbar button shows **JS** meanwhile. The page's `<noscript>` parts are shown. |
 
 ## Focus mode
 
@@ -272,6 +278,7 @@ The base is Vimium 2.4.2 (commit `4046615`). Remove Vimium first, or both will a
 ## Limits
 
 - The page keys don't work where Firefox forbids extensions, such as `about:` pages and the PDF viewer.
+- Read mode (`:read`) works on `http` and `https` pages, not `file:` ones. It blocks the page's scripts with a Content-Security-Policy header, and Firefox doesn't show extensions pages that a site's service worker answers from its cache. Turning it on skips the service worker, but later links in that tab on such a site can still run scripts; `R` (reload without the cache) fixes that page.
 - Site icons appear for sites seen while the extension runs. Extensions can't ask Firefox for others.
 - Mozilla's Firefox on other systems needs a signed copy, or Developer Edition with `xpinstall.signatures.required` set to `false`.
 - If Arch ever drops its build flags, Firefox will disable the extension. `about:buildconfig` should list `--with-unsigned-addon-scopes=app,system`.

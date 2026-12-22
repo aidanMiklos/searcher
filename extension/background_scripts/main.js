@@ -11,6 +11,7 @@ import * as marks from "../background_scripts/marks.js";
 
 import * as searcher from "./searcher/searcher.js";
 import * as focusMode from "./focus/focus_mode.js";
+import * as readMode from "./read_mode.js";
 
 // NOTE(philc): This file has many superfluous return statements in its functions, as a result of
 // converting from coffeescript to es6. Many can be removed, but I didn't take the time to
@@ -390,6 +391,10 @@ const BackgroundCommands = {
     return focusMode.toggle(tab);
   },
 
+  toggleReadMode({ tab }) {
+    return readMode.toggle(tab);
+  },
+
   async visitPreviousTab({ count, tab }) {
     await bgUtils.tabRecency.init();
     let tabIds = bgUtils.tabRecency.getTabsByRecency();
@@ -673,6 +678,7 @@ const sendRequestHandlers = {
 
     const isTopFrame = sender.frameId == 0;
     if (isTopFrame) {
+      searcher.scriptReady(sender.tab.id);
       let whichIcon;
       if (!enabledState.isEnabledForUrl) {
         whichIcon = "disabled";
@@ -710,6 +716,7 @@ const sendRequestHandlers = {
   searcherQuery: fromPage("pages/searcher.html", searcher.query),
   searcherPicked: fromPage("pages/searcher.html", searcher.picked),
   searcherForget: fromPage("pages/searcher.html", searcher.forget),
+  searcherPopupOptions: fromPage("pages/searcher.html", searcher.popupOptions),
   focusModeTakeArticle: fromPage("pages/focus.html", focusMode.takeArticle),
   focusModeExited: (request) => focusMode.exited(request),
   searcherWarm: () => searcher.warm(),

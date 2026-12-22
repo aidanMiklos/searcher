@@ -53,6 +53,8 @@ PAGES = {
             + "".join(f"<div><span>Row {i} of some </span><b>application</b></div>" for i in range(40))
             + "<div style='display:none'>HIDDEN TEXT</div><button>PRESS ME</button></div>",
     "/empty": "<title>Empty</title>",
+    "/scripted": "<title>Scripted</title><p id=out>static</p><noscript><p id=ns>NOSCRIPT</p></noscript>"
+                 "<script>document.getElementById('out').textContent='script ran'</script>",
     "/hostile": ARTICLE % (
         "<p>Hostile <img src=x onerror=\"parent.hacked=1\"><a href=\"javascript:alert(1)\">click</a>"
         "<a href=\"moz-extension://x/pages/options.html\">ext</a><b style=\"position:fixed\" "
@@ -423,6 +425,24 @@ def test_commands(t):
     t.until(lambda: t.scroll() > 1000, "the command runs")
 
 
+def test_read_mode(t):
+    """:read turns the page's JavaScript off, and on again."""
+    out = lambda: t.ff.js("return document.getElementById('out')?.textContent")
+    t.go("/scripted")
+    t.until(lambda: out() == "script ran", "the script runs")
+    t.open(">read")
+    assert selected(t.rows())["detail"] == "toggleReadMode", t.rows()
+    t.keys("Enter")
+    t.until(lambda: out() == "static", "the script is blocked")
+    assert t.ff.js("return !!document.getElementById('ns')"), "noscript shown"
+    t.ff.go(BASE + "/scripted")
+    t.until(lambda: out() == "static", "still blocked after a reload")
+    t.open(":read")
+    assert selected(t.rows())["detail"] == "toggleReadMode", t.rows()
+    t.keys("Enter")
+    t.until(lambda: out() == "script ran", "the script runs again")
+
+
 def test_engine_keyword(t):
     t.go("/")
     t.open("w tu")
@@ -430,6 +450,38 @@ def test_engine_keyword(t):
     assert scope == "Wikipedia", scope
     assert t.rows()[0]["title"] == "tu", t.rows()
     t.keys("Escape")
+
+
+def test_search_shortcuts(t):
+    """Ctrl+Alt+B, Y and W, and the page keys gb, gy and gw, open the launcher on bookmarks,
+    YouTube and Wikipedia."""
+    scope = lambda: t.in_searcher(
+        "return [document.querySelector('#scope').textContent, document.querySelector('input').placeholder]")
+    for keys, want in [(["Control+Alt+b"], "Search bookmarks"), (["g", "b"], "Search bookmarks"),
+                       (["Control+Alt+y"], "YouTube"), (["g", "y"], "YouTube"),
+                       (["Control+Alt+w"], "Wikipedia"), (["g", "w"], "Wikipedia")]:
+        t.go("/")
+        t.keys(*keys)
+        t.until(t.showing, f"{keys} opens the searcher")
+        time.sleep(0.4)
+        assert want in scope(), (keys, scope())
+        t.keys("Escape")
+        t.until(lambda: not t.showing(), "the searcher closes")
+
+
+def test_search_shortcut_on_pdf(t):
+    """Ctrl+Alt+W works in the PDF viewer too: its popup searches Wikipedia."""
+    t.go("/doc.pdf")
+    time.sleep(0.5)
+    t.keys("Control+Alt+w")
+    t.until(lambda: t.ff.chrome(POPUP_STATE) == "open", "a popup opens")
+    time.sleep(0.8)
+    t.ff.chrome("""const b = [...document.querySelectorAll("panel browser")]
+      .find((b) => b.currentURI?.spec.endsWith("/pages/searcher.html?popup")); b.focus();""")
+    t.type("turing")
+    time.sleep(0.5)
+    t.keys("Enter")
+    t.until(lambda: "wikipedia.org" in t.url() and "turing" in t.url().lower(), "it searches Wikipedia")
 
 
 def test_group(t):
@@ -486,14 +538,16 @@ def test_popup_on_restricted_page(t):
     t.at("/beta")
 
 
-def test_window_fallback(t):
-    """On a page which refuses unexpectedly, such as the PDF viewer, a small window opens instead."""
+def test_popup_on_pdf(t):
+    """The PDF viewer has a web address but no content script: the toolbar popup opens, not a
+    window of its own, which Wayland would put in a corner."""
     t.go("/doc.pdf")
+    time.sleep(0.5)  # the page finishes loading, so the background knows it has no script
     t.keys("Control+Space")
+    t.until(lambda: t.ff.chrome(POPUP_STATE) == "open", "a popup opens")
     count = "return [...Services.wm.getEnumerator('navigator:browser')].length"
-    t.until(lambda: t.ff.chrome(count) == 2 or t.showing(), "a window or the overlay opens")
-    t.ff.chrome("""for (const w of Services.wm.getEnumerator("navigator:browser"))
-      if (w !== window) w.close();""")
+    assert t.ff.chrome(count) == 1, "no window of its own"
+    t.keys("Escape")
 
 
 def test_button(t):

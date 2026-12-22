@@ -353,7 +353,8 @@ if (isPopup) {
     document.body.classList.add("window");
     globalThis.addEventListener("blur", () => globalThis.close());
   }
-  activate({});
+  // What the shortcut that opened it asked for: bookmarks, or a search engine.
+  send("searcherPopupOptions").catch(() => ({})).then((options) => activate(options ?? {}));
 } else {
   // Have something to draw as soon as it's opened.
   send("searcherQuery", { query: "", completer: "omni", wait: true }).then((result) => {

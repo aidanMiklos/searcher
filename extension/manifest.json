@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Searcher",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "A keyboard launcher for tabs, bookmarks and history that learns what you type, plus Vim-style page keys.",
   "browser_specific_settings": {
     "gecko": {
@@ -24,6 +24,18 @@
       "description": "Open the searcher"
     },
     "open-tabs": { "description": "Search open tabs" },
+    "search-bookmarks": {
+      "suggested_key": { "default": "Ctrl+Alt+B" },
+      "description": "Search bookmarks"
+    },
+    "search-youtube": {
+      "suggested_key": { "default": "Ctrl+Alt+Y" },
+      "description": "Search YouTube"
+    },
+    "search-wikipedia": {
+      "suggested_key": { "default": "Ctrl+Alt+W" },
+      "description": "Search Wikipedia"
+    },
     "focus-mode": {
       "suggested_key": { "default": "Ctrl+Shift+Space" },
       "description": "Focus mode: just the text, full screen"
@@ -38,6 +50,8 @@
     "sessions",
     "scripting",
     "webNavigation",
+    "webRequest",
+    "webRequestBlocking",
     "search",
     "clipboardRead",
     "clipboardWrite"

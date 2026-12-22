@@ -638,6 +638,14 @@ const list = [
   },
 
   {
+    name: "toggleReadMode",
+    desc: "Read mode: JavaScript off in this tab, or back on",
+    group: "misc",
+    background: true,
+    noRepeat: true,
+  },
+
+  {
     name: "toggleViewSource",
     desc: "View page source",
     group: "misc",

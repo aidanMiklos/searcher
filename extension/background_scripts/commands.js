@@ -468,6 +468,9 @@ const defaultKeyMappings = {
   ":": "Searcher.activateCommandSelection",
   "ge": "Searcher.activateEditUrl",
   "gE": "Searcher.activateEditUrlInNewTab",
+  "gb": "Searcher.activateBookmarks",
+  "gy": "Searcher.activate keyword=y",
+  "gw": "Searcher.activate keyword=w",
 
   // Navigating history
   "H": "goBack",
