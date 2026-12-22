@@ -1,1 +1,11 @@
-{"name":"searcher","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.mjs"}}
+{
+  "name": "searcher",
+  "version": "1.2.0",
+  "description": "A Firefox keyboard launcher for tabs, bookmarks and history that learns what you type, with Vim-style page keys",
+  "private": true,
+  "type": "module",
+  "repository": "github:aidanMiklos/searcher",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

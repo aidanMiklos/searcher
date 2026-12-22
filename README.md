@@ -8,6 +8,27 @@ A Firefox extension in three parts:
 
 It's made for Arch Linux's Firefox, where it installs permanently without being signed.
 
+![The launcher open over a page, with "arch" typed: a bookmark first, then a web search row, then pages from history](docs/screenshots/launcher.png)
+
+## About this project
+
+I wanted one key that takes me to any page I've been to, by the few letters I'd naturally type for it, and keeps getting better at guessing. Firefox's address bar does some of this, but slowly and in a way I can't change. So I took Vimium's page engine and wrote a new launcher, ranking and learning system, focus mode and installer around it.
+
+**What I wrote:**
+
+- **A launcher that learns.** It remembers what you typed and what you chose. A pick also counts for shorter and longer versions of the same text, and counts fade with a 30-day half-life ([how it learns](#how-it-learns)).
+- **Ranking** that combines learned picks, how well the text matches, how often and how recently a page is visited, and whether it's a bookmark or an open tab. All of this is pure JavaScript with no browser dependencies, so it's unit tested in Node.
+- **Speed:** about 10 ms from the shortcut to results, on a 16,000-page history ([what makes it fast](#what-makes-it-fast)).
+- **Focus mode,** which shows a page's text full screen without ever parsing the page's HTML with the extension's privileges ([details](#focus-mode)).
+- **Groups, a setup page, the installer, and an importer** for what Firefox's address bar has already learned.
+- **Tests:** unit tests for ranking, learning and groups, plus an end-to-end suite of over 40 tests that drives a real Firefox over Marionette with a throwaway profile.
+
+**What I didn't write:** the page keys (`j`, `k`, `f` and the rest) are [Vimium](https://github.com/philc/vimium) 2.4.2, with small changes. Article extraction is Mozilla's [Readability](https://github.com/mozilla/readability). See [Credits](#credits).
+
+**Built with:** JavaScript (ES modules, Manifest V3, Firefox WebExtension APIs), with no build step and no dependencies. Python for the end-to-end tests and the importer, Bash for the installer.
+
+How the parts fit together: [docs/how-it-works.md](docs/how-it-works.md).
+
 - [Install](#install)
 - [The launcher](#the-launcher)
 - [How it learns](#how-it-learns)
@@ -84,7 +105,7 @@ Firefox doesn't allow extensions in some pages (`about:`, addons.mozilla.org, an
 | `example.org` | That address |
 | `w alan turing` | A search engine with the keyword `w`, Wikipedia (set them in the options) |
 | `y lofi` | YouTube |
-| `c git` | The page `git` in the group `c` (set them in the options, see [Groups](#groups)) |
+| `c git` | The page `git` in the group `c` (set them in the options, see [Adding your own pages](#adding-your-own-pages)) |
 | Anything else | A web search, with your default engine |
 
 Nothing typed shows your most used pages.
@@ -104,15 +125,34 @@ The first row is what <kbd>Enter</kbd> opens. If no result is a likely guess, th
 | <kbd>Backspace</kbd> at the start | Leave a search engine |
 | <kbd>Esc</kbd>, <kbd>Ctrl</kbd>+<kbd>[</kbd> | Close |
 
-### Groups
+### Adding your own pages
 
-In the options, under **Groups**, give groups of pages words of their own:
+There are three ways, from least to most set up.
 
-```
-c: Cheat sheets
-c git http://localhost:7070/apps/notes/#git-cheat-sheet Git cheat sheet
-c pgdocs https://www.postgresql.org/search/?q=%s PostgreSQL docs
-```
+**1. Bookmark it.** Bookmarks made the usual way in Firefox (<kbd>Ctrl</kbd>+<kbd>D</kbd> or the star) are in the launcher straight away, and rank a little higher than history. `* ` searches bookmarks only, and so does <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd>.
+
+**2. Give it a word in a group.** For pages you want by a short word of your own, such as cheat sheets or a reading list:
+
+1. Open the options: `about:addons` → Searcher → *Options*, or the link at the bottom of the `?` dialog.
+2. Under **Groups**, write a line for the group (its word, a colon, its name) and a line for each page (the group's word, the page's word, the address, a title):
+
+   ```
+   c: Cheat sheets
+   c git https://git-scm.com/docs Git reference
+   c pgdocs https://www.postgresql.org/search/?q=%s PostgreSQL docs
+   ```
+
+3. Click **Save changes** at the bottom, or press <kbd>Ctrl</kbd>+<kbd>Enter</kbd>.
+
+**3. Add a search engine,** to search a site from anywhere. Under **Custom search engines**, `aw: https://wiki.archlinux.org/index.php?search=%s ArchWiki` makes `aw pacman` search the ArchWiki. `%s` is where the typed words go.
+
+![The options page: custom search engines with keywords w, y, gh and aw, and groups for cheat sheets and a reading list](docs/screenshots/options-groups.png)
+
+Then in the launcher, `c ` shows the group:
+
+![The launcher with "c" and a space typed: a "Cheat sheets" label in the input, and the group's four pages listed](docs/screenshots/launcher-group.png)
+
+#### How groups behave
 
 - `c` and a space searches only that group. Nothing more typed lists all of it.
 - `c git` puts that page first. The rest of the group still matches by word and title.
@@ -154,6 +194,8 @@ On a copy of a 16,000-page history, results show about 10 ms after the shortcut.
 - **Bookmarks and history are merged once** and then kept up to date, not on every keystroke.
 
 ## Keys
+
+![Link hints: yellow letter labels on each link of a page](docs/screenshots/link-hints.png)
 
 `?` shows these in the browser, with your own mappings. Most take a count: `5j`, `3x`.
 
@@ -202,6 +244,8 @@ On a copy of a 16,000-page history, results show about 10 ms after the shortcut.
 
 ## Focus mode
 
+![Focus mode: an article's text alone, full screen, with a bar of keys at the bottom](docs/screenshots/focus-mode.png)
+
 | Key | |
 |---|---|
 | `zf` | Open or close |
@@ -249,7 +293,8 @@ After changing `manifest.json`, or adding or removing files directly beside it, 
 | `extension/vendor/` | Readability 0.6.0, unchanged |
 | `extension/pages/setup.*`, `learned_section.js` | The setup page; the learned section of the options |
 | Everything else in `extension/` | Vimium's page engine, with small changes |
-| `tests/`, `tools/`, `install.sh` | |
+| `tests/`, `tools/`, `install.sh` | `tools/screenshots.py` retakes the screenshots in `docs/screenshots/` |
+| `docs/how-it-works.md` | How the launcher, ranking, learning and focus mode work |
 
 ```bash
 npm test               # ranking and learning, in Node
