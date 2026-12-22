@@ -10,7 +10,6 @@ import "../background_scripts/tab_operations.js";
 import * as marks from "../background_scripts/marks.js";
 
 import * as searcher from "./searcher/searcher.js";
-import * as focusMode from "./focus/focus_mode.js";
 import * as readMode from "./read_mode.js";
 
 // NOTE(philc): This file has many superfluous return statements in its functions, as a result of
@@ -387,10 +386,6 @@ const BackgroundCommands = {
     await removeTabsRelative("both", request);
   },
 
-  toggleFocusMode({ tab }) {
-    return focusMode.toggle(tab);
-  },
-
   toggleReadMode({ tab }) {
     return readMode.toggle(tab);
   },
@@ -670,11 +665,7 @@ const sendRequestHandlers = {
   async initializeFrame(_request, sender) {
     // Check whether the extension is enabled for the top frame's URL, rather than the URL of the
     // specific frame that sent this request.
-    // Focus mode's page always has the keys: the reasons for excluding a site don't apply to it.
-    const isFocusPage = sender.url?.startsWith(chrome.runtime.getURL("pages/focus.html"));
-    const enabledState = isFocusPage
-      ? { isEnabledForUrl: true, passKeys: "" }
-      : exclusions.isEnabledForUrl(sender.tab.url);
+    const enabledState = exclusions.isEnabledForUrl(sender.tab.url);
 
     const isTopFrame = sender.frameId == 0;
     if (isTopFrame) {
@@ -717,8 +708,6 @@ const sendRequestHandlers = {
   searcherPicked: fromPage("pages/searcher.html", searcher.picked),
   searcherForget: fromPage("pages/searcher.html", searcher.forget),
   searcherPopupOptions: fromPage("pages/searcher.html", searcher.popupOptions),
-  focusModeTakeArticle: fromPage("pages/focus.html", focusMode.takeArticle),
-  focusModeExited: (request) => focusMode.exited(request),
   searcherWarm: () => searcher.warm(),
 };
 
@@ -821,8 +810,6 @@ Object.assign(globalThis, {
   BackgroundCommands,
   nextZoomLevel,
 });
-
-focusMode.init();
 
 // The chrome.runtime.onStartup and onInstalled events are not fired when disabling and then
 // re-enabling the extension in developer mode, so we also initialize the extension here.

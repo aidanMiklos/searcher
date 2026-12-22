@@ -256,15 +256,6 @@ def shot_options(s, uuid):
         s.ff("WebDriver:SwitchToWindow", {"handle": handles[0], "focus": True})
 
 
-def shot_focus(s):
-    s.go("http://reading.example/arch-notes")
-    s.keys("z", "f")
-    s.wait(lambda: s.showing("focus-mode-frame"))
-    time.sleep(1.2)
-    s.window("focus-mode")
-    s.close("focus-mode-frame")
-
-
 def shot_hints(s):
     s.go("http://reading.example/arch-notes")
     s.keys("f")
@@ -309,7 +300,7 @@ def main():
         ff.chrome("""gBrowser.addTab("http://reading.example/", { triggeringPrincipal:
           Services.scriptSecurityManager.getSystemPrincipal() });""")
         for name, shot in [("launcher", shot_launcher), ("group", shot_group),
-                           ("options", lambda s: shot_options(s, uuid)), ("focus", shot_focus),
+                           ("options", lambda s: shot_options(s, uuid)),
                            ("hints", shot_hints)]:
             if wanted in name:
                 shot(s)

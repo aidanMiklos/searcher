@@ -377,12 +377,6 @@ const messageHandlers = {
   showMessage(request) {
     HUD.show(request.message, 2000);
   },
-  focusModeShow(request) {
-    return FocusMode.show(request);
-  },
-  focusModeHide() {
-    return FocusMode.hide();
-  },
   openSearcher(request) {
     return Searcher.toggle(request.options ?? {});
   },
@@ -409,8 +403,6 @@ async function handleMessage(request, sender) {
         "runInTopFrame",
         "openSearcher",
         "focusFrame",
-        "focusModeShow",
-        "focusModeHide",
       ].includes(request.handler));
   if (shouldHandleMessage) {
     const result = await messageHandlers[request.handler](request, sender);

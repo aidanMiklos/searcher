@@ -201,20 +201,6 @@ body.vimium-find-mode ::selection {
   background: #ff9632;
 }
 
-/* Below the launcher and the help dialog, which can be opened over it. */
-iframe.focus-mode-frame {
-  display: block;
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  margin: 0;
-  padding: 0;
-  border: none;
-  z-index: 2147483640;
-}
-
 iframe.searcher-frame {
   background-color: transparent;
   padding: 0;

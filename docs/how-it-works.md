@@ -1,6 +1,6 @@
 # How it works
 
-This is how the launcher and focus mode are put together. The [README](../README.md) covers using them.
+This is how the launcher is put together. The [README](../README.md) covers using them.
 
 ## The launcher, from key press to result
 
@@ -62,21 +62,12 @@ On a copy of a 16,000-page history, results show about 10 ms after the shortcut.
 - Loading starts when the modifier key goes down.
 - Sources are indexed once and updated by events, and ranking works on prepared entries.
 
-## Focus mode
-
-Focus mode shows the text of a page full screen. The text comes from an untrusted page and is shown in a page with the extension's privileges, so:
-
-1. [`focus_extract.js`](../extension/content_scripts/focus_extract.js) runs in the page, after Readability. It walks the article and returns **plain data**: tag names, text and a few attributes, never HTML. Navigation, forms, scripts and the like are dropped.
-2. [`pages/focus.js`](../extension/pages/focus.js) rebuilds that data from a fixed list of HTML and MathML elements, with `createElement`. No HTML from the page is ever parsed in the extension's page.
-
-It picks the selection if there is one, otherwise the article. If a frame has more text than the page, it uses that frame. It starts where you were reading and scrolls the page back to where you stopped.
-
 ## Testing
 
 | | What | How |
 |---|---|---|
 | `npm test` | Ranking, learning, groups | Node's test runner, no packages |
-| `python3 tests/e2e.py` | The whole extension: opening, learning, forgetting, popups on restricted pages and PDFs, groups, focus mode on hostile pages, and that web pages can't use the launcher | A real Firefox with a throwaway profile, driven over Marionette by [`tests/marionette.py`](../tests/marionette.py), a small client written for this. A local HTTP server serves the test pages. |
+| `python3 tests/e2e.py` | The whole extension: opening, learning, forgetting, popups on restricted pages and PDFs, groups, read mode, and that web pages can't use the launcher | A real Firefox with a throwaway profile, driven over Marionette by [`tests/marionette.py`](../tests/marionette.py), a small client written for this. A local HTTP server serves the test pages. |
 
 Neither one touches your own Firefox profile.
 
@@ -87,19 +78,16 @@ extension/
   manifest.json
   background_scripts/
     searcher/          the launcher's search: searcher.js, sources.js, rank.js, learning.js, groups.js
-    focus/             focus mode: full screen and tab switches
+    read_mode.js       read mode: JavaScript off in a tab
     …                  Vimium's background (commands, tabs, marks, exclusions)
   content_scripts/
     searcher.js        puts the launcher in a page
-    focus_*.js         finds and extracts the text for focus mode
     …                  Vimium's page keys, link hints, find, visual mode
   pages/
     searcher.*         the launcher's window
-    focus.*            focus mode's page
     setup.*            first-run setup
     options.*          options (Vimium's, plus groups and learned picks)
   lib/                 Vimium's shared utilities
-  vendor/              Readability 0.6.0, unchanged
   local/               optional starting settings and learned picks (not in git)
 tests/                 unit tests (Node) and end-to-end tests (Python and Firefox)
 tools/                 import-firefox.py: copies what Firefox's address bar has learned

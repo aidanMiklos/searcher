@@ -35,10 +35,6 @@
     "search-wikipedia": {
       "suggested_key": { "default": "Ctrl+Alt+W" },
       "description": "Search Wikipedia"
-    },
-    "focus-mode": {
-      "suggested_key": { "default": "Ctrl+Shift+Space" },
-      "description": "Focus mode: just the text, full screen"
     }
   },
   "host_permissions": ["<all_urls>"],
@@ -72,7 +68,6 @@
         "content_scripts/ui_component.js",
         "content_scripts/link_hints.js",
         "content_scripts/searcher.js",
-        "content_scripts/focus_mode.js",
         "content_scripts/scroller.js",
         "content_scripts/marks.js",
         "content_scripts/mode_insert.js",
@@ -99,7 +94,6 @@
     {
       "resources": [
         "pages/searcher.html",
-        "pages/focus.html",
         "content_scripts/vimium.css",
         "pages/hud_page.html",
         "pages/help_dialog_page.html",

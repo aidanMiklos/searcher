@@ -17,20 +17,6 @@ from marionette import Firefox
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "extension"
 
-WORDS = "the quick brown fox jumps over the lazy dog, and then it has a long rest in the warm sun. "
-ARTICLE = ("<title>A long article</title><nav>SITE MENU</nav><aside>ADVERT</aside><article>"
-           "<h1>A long article</h1>%s<p>Formula: <span class=katex><span class=katex-mathml><math>"
-           "<semantics><mrow><mi>x</mi></mrow><annotation>x</annotation></semantics></math></span>"
-           "<span class=katex-html aria-hidden=true>VISUALCOPY</span></span> in a sentence, with "
-           "enough words, commas, and so on, to count as text.</p><p>Wikipedia has <span "
-           "class=mwe-math-element><span class=mwe-math-mathml-a11y style='display:none'><math><mi>y"
-           "</mi></math></span><img class=mwe-math-fallback-image-inline src='/y.svg'></span> like "
-           "this, with an image shown, and the formula hidden, so it needs some care.</p><pre><code>int  main()\n  {}</code>"
-           "</pre>"
-           + "".join(f"<p>Paragraph number {i}. {WORDS * 4}</p>" for i in range(40)).replace("%", "%%")
-           + "<figure><img src='/pic.png'><figcaption>CAPTION</figcaption></figure></article>"
-           "<footer>FOOTER LINKS</footer>")
-
 PAGES = {
     "/": "<title>Start page</title><h1>Start</h1><a href='/alpha'>Alpha link</a>"
          "<a href='/beta'>Beta link</a><input id=box><p>needle one</p><p>needle two</p>"
@@ -45,22 +31,8 @@ PAGES = {
     "/doc.pdf": "%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]"
                 "/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\n"
                 "trailer<</Root 1 0 R>>",
-    "/article": ARTICLE % "",
-    "/excluded-article": ARTICLE % "",
-    "/course": "<title>Course</title><nav>Home Grades Email</nav><p>Short page.</p>"
-               "<iframe src='/article' width=600 height=300></iframe>",
-    "/app": "<title>App</title><nav>MENU ITEMS</nav><div id=app>"
-            + "".join(f"<div><span>Row {i} of some </span><b>application</b></div>" for i in range(40))
-            + "<div style='display:none'>HIDDEN TEXT</div><button>PRESS ME</button></div>",
-    "/empty": "<title>Empty</title>",
     "/scripted": "<title>Scripted</title><p id=out>static</p><noscript><p id=ns>NOSCRIPT</p></noscript>"
                  "<script>document.getElementById('out').textContent='script ran'</script>",
-    "/hostile": ARTICLE % (
-        "<p>Hostile <img src=x onerror=\"parent.hacked=1\"><a href=\"javascript:alert(1)\">click</a>"
-        "<a href=\"moz-extension://x/pages/options.html\">ext</a><b style=\"position:fixed\" "
-        "onclick=\"hacked=1\" id=title>bold words</b> and quite a few more words in this paragraph, "
-        "so that it is kept.</p><script>hacked=1</script><iframe src=\"/alpha\"></iframe>"
-        "<form><input></form>"),
     "/evil": "<title>Evil</title><script>got=[];addEventListener('message',e=>got.push(e.data))"
              "</script>",
 }
@@ -167,30 +139,6 @@ class Test:
             "return [...document.documentElement.children].some(e => e.shadowRoot?.querySelector("
             "'iframe.searcher-frame.vimium-ui-component-visible'))")
 
-    def in_focus(self, code):
-        return self.in_searcher(code, "focus-mode-frame")
-
-    def focusing(self):
-        return self.ff.js(
-            "return [...document.documentElement.children].some(e => e.shadowRoot?.querySelector("
-            "'iframe.focus-mode-frame.vimium-ui-component-visible'))")
-
-    def focus(self, *keys):
-        """Opens focus mode and returns its text."""
-        self.keys(*(keys or ("z", "f")))
-        self.until(self.focusing, f"focus mode opens with {keys or 'zf'}")
-        text = self.until(lambda: self.in_focus("return document.querySelector('#text').textContent"),
-                          "the text arrives")
-        time.sleep(0.4)
-        return text
-
-    def unfocus(self):
-        self.keys("Escape")
-        self.until(lambda: not self.focusing(), "focus mode closes")
-
-    def full_screen(self):
-        return self.ff.chrome("return window.fullScreen")
-
     def open(self, text=None):
         self.keys("Control+Space")
         self.until(self.showing, "the searcher opens")
@@ -239,10 +187,7 @@ class Test:
           window.focus();""")
         time.sleep(0.3)
         self.follow()
-        # Window managers take a moment to end full screen.
-        self.until(lambda: not self.full_screen(), "full screen ends")
-        time.sleep(0.5)
-        assert not self.full_screen(), "full screen came late"
+        time.sleep(0.3)
 
     def scroll(self):
         return self.ff.js("return scrollY")
@@ -574,200 +519,6 @@ def test_page_cannot_use_searcher(t):
         assert t.ff.js("return document.querySelectorAll('li').length") == 0
     finally:
         t.ff("WebDriver:SwitchToFrame", {"id": None, "focus": False})
-
-
-# --- Focus mode -----------------------------------------------------------------------------------
-
-def test_focus_shows_only_the_text(t):
-    t.go("/article")
-    was = t.ff.chrome("return window.windowState")
-    text = t.focus()
-    for wanted in ("A long article", "Paragraph number 0.", "Paragraph number 39."):
-        assert wanted in text, wanted
-    assert text.count("A long article") == 1, "the title isn't repeated"
-    for unwanted in ("SITE MENU", "ADVERT", "FOOTER LINKS", "VISUALCOPY"):
-        assert unwanted not in text, unwanted
-    assert t.in_focus("return document.querySelector('pre').textContent") == "int  main()\n  {}"
-    assert t.in_focus("return document.querySelectorAll('math mi').length") == 2
-    t.until(t.full_screen, "the window is full screen")
-    t.unfocus()
-    t.until(lambda: not t.full_screen(), "full screen ends")
-    t.until(lambda: t.ff.chrome("return window.windowState") == was, "the window is as before")
-
-
-def test_focus_toggles_with_the_shortcut(t):
-    t.go("/article")
-    t.focus("Control+Shift+Space")
-    t.keys("Control+Shift+Space")
-    t.until(lambda: not t.focusing(), "the shortcut closes it")
-    t.until(lambda: not t.full_screen(), "full screen ends")
-    t.focus()
-    t.keys("z", "f")
-    t.until(lambda: not t.focusing(), "zf closes it too")
-
-
-def test_focus_on_an_excluded_site(t):
-    """There, the shortcut works and the text has the keys."""
-    t.go("/excluded-article")
-    t.focus("Control+Shift+Space")
-    t.keys("j", "j")
-    t.until(lambda: t.in_focus("return scrollY") > 0, "j scrolls")
-    t.unfocus()
-
-
-def test_focus_keeps_the_place(t):
-    t.go("/article")
-    t.ff.js("[...document.querySelectorAll('p')].find(p => /number 20\\./.test(p.textContent))"
-            ".scrollIntoView()")
-    time.sleep(0.3)
-    t.focus()
-    top = "[...document.querySelectorAll('p')].find(p => p.getBoundingClientRect().bottom > %d).textContent"
-    assert "number 20." in t.in_focus("return " + top % 100), t.in_focus("return " + top % 100)
-    t.keys("j", "k")  # As a reader would; until then the start is kept in place.
-    time.sleep(0.5)
-    t.in_focus("[...document.querySelectorAll('p')].find(p => /number 30\\./.test(p.textContent))"
-               ".scrollIntoView({ behavior: 'instant' })")
-    time.sleep(0.5)
-    t.unfocus()
-    time.sleep(0.3)
-    seen = t.ff.js("return [...document.querySelectorAll('p')].filter(p => { const r ="
-                   " p.getBoundingClientRect(); return r.bottom > 60 && r.top < innerHeight })"
-                   ".map(p => p.textContent.slice(0, 20))")
-    assert any("number 30" in p for p in seen), seen
-
-
-def test_focus_keys(t):
-    t.go("/article")
-    t.focus()
-    style = lambda name: t.in_focus(f"return document.documentElement.style.getPropertyValue('{name}')")
-    before = style("--size")
-    t.keys("=")
-    t.until(lambda: style("--size") != before, "= changes the size")
-    before = style("--width")
-    t.keys("w")
-    t.until(lambda: style("--width") != before, "w changes the width")
-    t.keys("c")
-    t.until(lambda: t.in_focus("return document.documentElement.dataset.colours") == "light", "c")
-    assert t.in_focus("return document.querySelector('img').hasAttribute('src')") is False
-    t.keys("Shift+I")
-    t.until(lambda: t.in_focus("return document.querySelector('img').hasAttribute('src')"), "I")
-    t.keys("Shift+G")
-    t.until(lambda: t.in_focus("return scrollY") > 1000, "G works")
-    t.keys("v")
-    time.sleep(0.4)
-    t.keys("w")  # A motion in visual mode, not the width.
-    time.sleep(0.3)
-    assert style("--width") == t.in_focus("return document.documentElement.style.getPropertyValue('--width')")
-    width = style("--width")
-    t.keys("w")
-    time.sleep(0.3)
-    assert style("--width") == width, "visual mode keeps its keys"
-    t.keys("Escape")
-    time.sleep(0.4)
-    assert t.focusing(), "Escape leaves visual mode first"
-    t.unfocus()
-    # Preferences are kept.
-    t.focus()
-    assert style("--width") == width
-    t.unfocus()
-
-
-def test_focus_find(t):
-    t.go("/article")
-    t.focus()
-    t.keys("/")
-    time.sleep(0.9)
-    t.type("number 25")
-    time.sleep(0.4)
-    t.keys("Enter")
-    t.until(lambda: t.in_focus("return getSelection().toString()") == "number 25", "find works")
-    t.keys("Escape")
-    time.sleep(0.3)
-    if t.focusing():
-        t.unfocus()
-
-
-def test_focus_launcher_on_top(t):
-    t.go("/article")
-    t.focus()
-    t.open("alpha")
-    assert len(t.rows()) > 0
-    t.keys("Escape")
-    t.until(lambda: not t.showing(), "the launcher closes")
-    time.sleep(0.5)
-    assert t.focusing(), "focus mode stays"
-    t.keys("j", "j")
-    t.until(lambda: t.in_focus("return scrollY") > 0, "the text has the keys again")
-    t.open(BASE + "/beta")
-    t.keys("Enter")
-    t.at("/beta")
-    t.until(lambda: not t.full_screen(), "going elsewhere ends full screen")
-
-
-def test_focus_selection(t):
-    t.go("/article")
-    t.ff.js("const p = [...document.querySelectorAll('p')].find(p => /number 7\\./.test(p.textContent));"
-            "getSelection().selectAllChildren(p)")
-    text = t.focus()
-    assert text.strip().startswith("Paragraph number 7.") and "number 8." not in text, text[:200]
-    t.unfocus()
-
-
-def test_focus_in_a_frame(t):
-    t.go("/course")
-    text = t.focus()
-    assert "Paragraph number 39." in text and "Grades" not in text, text[:200]
-    t.unfocus()
-
-
-def test_focus_on_an_app(t):
-    t.go("/app")
-    text = t.focus()
-    assert "Row 39 of some application" in text, text[:300]
-    for unwanted in ("MENU ITEMS", "HIDDEN TEXT", "PRESS ME"):
-        assert unwanted not in text, unwanted
-    t.unfocus()
-
-
-def test_focus_without_text(t):
-    t.go("/empty")
-    t.keys("z", "f")
-    time.sleep(1)
-    assert not t.focusing(), "it opened"
-    assert not t.full_screen(), "it is full screen"
-
-
-def test_focus_hostile_page(t):
-    t.go("/hostile")
-    text = t.focus()
-    assert "bold words" in text, text[:200]
-    assert t.in_focus("""
-      const bad = [];
-      for (const e of document.querySelector("#text").querySelectorAll("*")) {
-        if (/^(script|iframe|form|input|style)$/.test(e.localName)) bad.push(e.localName);
-        for (const a of e.attributes) {
-          const ok = /^(href|target|rel|data-src|alt|colspan|rowspan|start|display|src)$/.test(a.name)
-            || (a.name === "class" && a.value === "formula") || (a.name === "id" && a.value === "title" && e.tagName === "H1");
-          if (!ok) bad.push(e.localName + " " + a.name);
-        }
-        if (e.href && !/^https?:/.test(e.href)) bad.push(e.href);
-      }
-      return bad;""") == []
-    t.unfocus()
-
-
-def test_focus_follows_tab_switches(t):
-    t.go("/article")
-    t.focus()
-    t.until(t.full_screen, "full screen")
-    t.ff.chrome("""const p = Services.scriptSecurityManager.getSystemPrincipal();
-      window.articleTab = gBrowser.selectedTab;
-      gBrowser.selectedTab = gBrowser.addTab(args[0], { triggeringPrincipal: p });""", BASE + "/beta")
-    t.until(lambda: not t.full_screen(), "another tab isn't full screen")
-    t.ff.chrome("gBrowser.selectedTab = window.articleTab")
-    t.until(t.full_screen, "this one is")
-    t.ff.chrome("gBrowser.removeTab(window.articleTab)")
-    t.until(lambda: not t.full_screen(), "closing it ends full screen")
 
 
 # --- The Vim keys --------------------------------------------------------------------------------
